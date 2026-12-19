@@ -1113,9 +1113,7 @@ name = "dvpn-engine"
 version = "1.0.0"
 dependencies = [
  "arc-swap",
- "async-channel",
  "chrono",
- "dvpn-monitor",
  "dvpn-net",
  "dvpn-security",
  "dvpn-sentinel",
@@ -1125,8 +1123,10 @@ dependencies = [
  "parking_lot",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "toml 0.8.23",
  "tracing",
 ]
 

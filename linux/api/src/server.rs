@@ -587,7 +587,8 @@ mod tests {
             state_dir: dir.path().join("state"),
             config_path: dir.path().join("config.toml"),
         };
-        let engine = EngineHandle::spawn(cfg.clone(), paths).unwrap();
+        let parts = dvpn_engine::testkit::quiet_parts();
+        let engine = EngineHandle::spawn_with_parts(cfg.clone(), paths, parts).unwrap();
         let registry = DeviceRegistry::load_or_init(&dir.path().join("devices.json")).unwrap();
         let audit = AuditLog::new(dir.path().join("audit").join("audit.jsonl"));
         let gate = Arc::new(Gatekeeper::new(registry, audit, rate_limit));
@@ -796,12 +797,13 @@ mod tests {
 
         let mut cfg = DvpnConfig::default();
         cfg.api.rate_limit_per_minute = 120;
-        let engine = EngineHandle::spawn(
+        let engine = EngineHandle::spawn_with_parts(
             cfg.clone(),
             dvpn_engine::EnginePaths {
                 state_dir: dir.path().join("state"),
                 config_path: dir.path().join("config.toml"),
             },
+            dvpn_engine::testkit::quiet_parts(),
         )
         .unwrap();
         let registry = DeviceRegistry::load_or_init(&dir.path().join("devices.json")).unwrap();
@@ -918,9 +920,8 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let rogue_ca = CertificateAuthority::init(&dir.path().join("rogue-ca"), 365).unwrap();
         let rogue = rogue_ca.issue_device("rogue-01", 30).unwrap();
-        let mut rejected = false;
-        match tls_client(addr, &rogue.cert_pem, &rogue.key_pem, &fx.ca_pem).await {
-            Err(_) => rejected = true,
+        let rejected = match tls_client(addr, &rogue.cert_pem, &rogue.key_pem, &fx.ca_pem).await {
+            Err(_) => true,
             Ok(mut stream) => {
                 let body = serde_json::to_vec(&ApiEnvelope::new(ApiRequest::Ping, 1)).unwrap();
                 let mut raw =
@@ -937,9 +938,9 @@ mod tests {
                         }
                     }
                 };
-                rejected = exchange_failed;
+                exchange_failed
             }
-        }
+        };
         assert!(
             rejected,
             "a foreign client certificate must be rejected (at handshake or first exchange)"

@@ -1,152 +1,76 @@
-//! The single-writer engine worker.  Owns all mutable state; receives
-//! [`EngineCmd`]s (requests + background events) and applies state
-//! transitions strictly in order.
-//!
-//! Milestone-2 note: the dispatch below currently answers `Ping` and
-//! status queries and returns an honest `conflict` for everything that
-//! requires the full wiring (Sentinel client, registry, network stack).
+//! The single-writer engine worker loop: requests, background events and
+//! monitor ticks all funnel through here so state transitions stay
+//! serialized.
 
-use crate::handle::{EngineCmd, EngineEvent, EngineShared};
-use crate::state::{EnginePaths, PublicState};
-use arc_swap::ArcSwap;
-use dvpn_shared::{ApiRequest, ApiResponse, DvpnConfig, DvpnError, ErrorKind, NetworkEnv, PROTOCOL_VERSION, StatusSnapshot};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::time::Duration;
+
+use dvpn_shared::{ApiResponse, CoreState, OperationalState, VpnState};
 use tokio::sync::mpsc;
 
-pub(crate) async fn run(
-    mut rx: mpsc::Receiver<EngineCmd>,
-    shared: Arc<EngineShared>,
-    config: DvpnConfig,
-    _paths: EnginePaths,
-) {
-    tracing::info!(network = config.network.as_str(), "engine worker started (wiring phase)");
-    shared.state.store(Arc::new(PublicState {
-        core: dvpn_shared::CoreState::CoreReady,
-        message: "engine worker running; full subsystem wiring in progress".into(),
-        network: config.network,
-        ..PublicState::default()
-    }));
+use crate::ctx::Ctx;
+use crate::handle::{EngineCmd, EngineEvent};
 
-    while let Some(cmd) = rx.recv().await {
+pub(crate) async fn run(
+    ctx: Arc<Ctx>,
+    mut rx: mpsc::Receiver<EngineCmd>,
+    mut event_rx: mpsc::Receiver<EngineEvent>,
+) {
+    ctx.set_state(
+        CoreState::CoreStarting,
+        VpnState::Disconnected,
+        OperationalState::CoreStarting,
+        "engine starting; probing subsystems",
+        None,
+    );
+    crate::probe::spawn_all(&ctx);
+
+    let interval_secs = ctx.cfg.read().monitor.interval_secs.max(1);
+    let mut ticker = tokio::time::interval(Duration::from_secs(interval_secs));
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    ticker.tick().await; // consume the immediate first tick (probes already ran)
+
+    loop {
+        let cmd = tokio::select! {
+            maybe = rx.recv() => match maybe {
+                None => break,
+                Some(cmd) => cmd,
+            },
+            ev = event_rx.recv() => match ev {
+                None => break,
+                Some(ev) => {
+                    crate::events::handle(&ctx, ev).await;
+                    continue;
+                }
+            },
+            _ = ticker.tick() => {
+                crate::probe::spawn_all(&ctx);
+                continue;
+            }
+        };
         match cmd {
-            EngineCmd::Request { req, actor: _, reply } => {
-                let resp = dispatch(&shared, &config, req).await;
+            EngineCmd::Request { req, actor, reply } => {
+                ctx.metrics.api_requests_total.fetch_add(1, Ordering::Relaxed);
+                let resp = crate::dispatch::handle(&ctx, req, actor).await;
+                if matches!(resp, ApiResponse::Error { .. }) {
+                    ctx.metrics.api_errors_total.fetch_add(1, Ordering::Relaxed);
+                }
                 let _ = reply.send(resp);
             }
-            EngineCmd::Event(ev) => handle_event(&shared, ev),
-            EngineCmd::Shutdown => {
-                tracing::info!("engine worker shutting down");
-                break;
-            }
+            EngineCmd::Event(ev) => crate::events::handle(&ctx, ev).await,
+            EngineCmd::Shutdown => break,
         }
     }
-}
 
-fn handle_event(shared: &Arc<EngineShared>, ev: EngineEvent) {
-    match ev {
-        EngineEvent::SessionUpdate { session } => {
-            let st = shared.state.load_full();
-            let mut next = st.as_ref().clone();
-            next.session = Some(session);
-            shared.state.store(Arc::new(next));
-        }
-        EngineEvent::SessionEnded { reason, .. } => {
-            let st = shared.state.load_full();
-            let mut next = st.as_ref().clone();
-            next.vpn = dvpn_shared::VpnState::Failed;
-            next.operational = dvpn_shared::OperationalState::SessionExpired;
-            next.message = reason;
-            next.session = None;
-            shared.state.store(Arc::new(next));
-        }
-        EngineEvent::ComponentProbe { name, healthy, detail } => {
-            tracing::debug!(component = %name, healthy, %detail, "probe");
-        }
-    }
-}
-
-async fn dispatch(
-    shared: &Arc<EngineShared>,
-    config: &DvpnConfig,
-    req: ApiRequest,
-) -> ApiResponse {
-    match req {
-        ApiRequest::Ping => ApiResponse::Pong {
-            version: env!("CARGO_PKG_VERSION")
-                    .split('.')
-                    .next()
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(0),
-            protocol: PROTOCOL_VERSION,
-            network: config.network,
-        },
-        ApiRequest::GetStatus => {
-            let st = shared.state.load_full();
-            ApiResponse::Status(StatusSnapshot {
-                core_state: st.core,
-                vpn_state: st.vpn,
-                operational_state: st.operational,
-                message: st.message.clone(),
-                error_code: st.error_code.clone(),
-                network: config.network,
-                uptime_seconds: shared.started.elapsed().as_secs(),
-                timestamp_unix: chrono::Utc::now().timestamp(),
-                ..Default::default()
-            })
-        }
-        other => ApiResponse::Error {
-            error: DvpnError::new(
-                ErrorKind::Conflict,
-                format!(
-                    "request `{}` requires the full engine wiring (milestone 2; see docs/STATUS.md)",
-                    other.op_name()
-                ),
-            ),
-        },
-    }
-}
-
-/// Stable request name for messages (mirror of the serde tag).
-trait OpName {
-    fn op_name(&self) -> &'static str;
-}
-
-impl OpName for ApiRequest {
-    fn op_name(&self) -> &'static str {
-        match self {
-            ApiRequest::Ping => "ping",
-            ApiRequest::GetStatus => "get_status",
-            ApiRequest::GetHealth => "get_health",
-            ApiRequest::GetMetrics => "get_metrics",
-            ApiRequest::GetDiagnostics => "get_diagnostics",
-            ApiRequest::RunConnectivityTest => "run_connectivity_test",
-            ApiRequest::GetHistory { .. } => "get_history",
-            ApiRequest::ListNodes { .. } => "list_nodes",
-            ApiRequest::GetNode { .. } => "get_node",
-            ApiRequest::InspectNode { .. } => "inspect_node",
-            ApiRequest::ListSessions => "list_sessions",
-            ApiRequest::WatchSession { .. } => "watch_session",
-            ApiRequest::ListChannels => "list_channels",
-            ApiRequest::ListTickets => "list_tickets",
-            ApiRequest::SentinelStatus => "sentinel_status",
-            ApiRequest::Connect { .. } => "connect",
-            ApiRequest::Disconnect { .. } => "disconnect",
-            ApiRequest::Reconnect => "reconnect",
-            ApiRequest::GetConnection => "get_connection",
-            ApiRequest::WalletStatus => "wallet_status",
-            ApiRequest::GetBalances => "get_balances",
-            ApiRequest::ListTransactions { .. } => "list_transactions",
-            ApiRequest::GetRpcStatus => "get_rpc_status",
-            ApiRequest::SetNetwork { .. } => "set_network",
-            ApiRequest::ListDevices => "list_devices",
-            ApiRequest::RevokeDevice { .. } => "revoke_device",
-            ApiRequest::GetConfig => "get_config",
-            ApiRequest::SetConfig { .. } => "set_config",
-            ApiRequest::ValidateConfig { .. } => "validate_config",
-            ApiRequest::SecurityStatus => "security_status",
-            ApiRequest::ListCertificates => "list_certificates",
-            ApiRequest::AuditLog { .. } => "audit_log",
-            ApiRequest::GetLogs { .. } => "get_logs",
-        }
-    }
+    let _ = crate::session::disconnect(&ctx, Some("engine shutdown".to_string())).await;
+    ctx.set_state(
+        CoreState::CoreOffline,
+        VpnState::Disconnected,
+        OperationalState::CoreOffline,
+        "engine stopped",
+        None,
+    );
+    ctx.history.lock().persist();
+    tracing::info!("engine worker stopped");
 }

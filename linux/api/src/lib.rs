@@ -138,12 +138,13 @@ mod tests {
         cfg.api.bind = "127.0.0.1".into();
         cfg.api.port = 0;
 
-        let engine = EngineHandle::spawn(
+        let engine = EngineHandle::spawn_with_parts(
             cfg.clone(),
             EnginePaths {
                 state_dir: dir.path().join("state"),
                 config_path: dir.path().join("config.toml"),
             },
+            dvpn_engine::testkit::quiet_parts(),
         )
         .unwrap();
         let registry = DeviceRegistry::load_or_init(&dir.path().join("devices.json")).unwrap();
