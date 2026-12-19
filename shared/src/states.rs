@@ -6,10 +6,11 @@
 use serde::{Deserialize, Serialize};
 
 /// Lifecycle of the Linux core itself.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum CoreState {
     /// Process/service not running or socket not reachable.
+    #[default]
     CoreOffline,
     /// Booting; mandatory subsystems not yet verified.
     CoreStarting,
@@ -19,12 +20,6 @@ pub enum CoreState {
     CoreDegraded,
     /// Alive but a mandatory subsystem is permanently failing.
     CoreUnavailable,
-}
-
-impl Default for CoreState {
-    fn default() -> Self {
-        Self::CoreOffline
-    }
 }
 
 impl CoreState {
@@ -40,9 +35,10 @@ impl CoreState {
 }
 
 /// VPN connection lifecycle (drives GUI + CLI + API states).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum VpnState {
+    #[default]
     Disconnected,
     /// Reserving session / establishing tunnel.
     Connecting,
@@ -55,12 +51,6 @@ pub enum VpnState {
     Disconnecting,
     /// Terminal failure; see attached error.
     Failed,
-}
-
-impl Default for VpnState {
-    fn default() -> Self {
-        Self::Disconnected
-    }
 }
 
 impl VpnState {
@@ -78,10 +68,11 @@ impl VpnState {
 }
 
 /// Authentication identity state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum AuthState {
     /// No device identity on this machine.
+    #[default]
     NotRegistered,
     /// Registered locally, not yet approved by the Linux core.
     PendingApproval,
@@ -101,17 +92,12 @@ impl AuthState {
     }
 }
 
-impl Default for AuthState {
-    fn default() -> Self {
-        Self::NotRegistered
-    }
-}
-
 /// Composite state machine surfaced by `status`/dashboard.  The variants
 /// required by the specification appear verbatim.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum OperationalState {
+    #[default]
     CoreOffline,
     CoreStarting,
     CoreReady,
@@ -140,12 +126,6 @@ impl OperationalState {
             Self::TunnelFailed => "TUNNEL_FAILED",
             Self::NetworkUnavailable => "NETWORK_UNAVAILABLE",
         }
-    }
-}
-
-impl Default for OperationalState {
-    fn default() -> Self {
-        Self::CoreOffline
     }
 }
 

@@ -161,6 +161,7 @@ pub enum PaymentMode {
 /// All possible responses, aligned 1:1 with `ApiRequest`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
+#[allow(clippy::large_enum_variant)]
 pub enum ApiResponse {
     Pong {
         version: u32,

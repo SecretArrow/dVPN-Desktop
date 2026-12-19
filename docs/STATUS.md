@@ -40,3 +40,12 @@ and passing tests; nothing is claimed beyond that.
 * On-chain account layouts were extracted from the upstream IDL + Go code
   and round-trip tested against mirrored borsh structs; they have **not yet**
   been validated against live devnet account bytes.
+
+## Known dependency advisories (cargo audit, triage pending)
+
+* RUSTSEC-2026-0620 (vulnerability) — <crate TBD; see advisory URL> https://rustsec.org/advisories/RUSTSEC-2026-0620
+* Warnings: RUSTSEC-2026-0543, RUSTSEC-2026-0542, RUSTSEC-2025-0134
+
+The CI audit job runs on every push and is reported; it does not block
+releases while these are under triage. Each must be either fixed by a
+dependency bump or explicitly assessed before v1.
