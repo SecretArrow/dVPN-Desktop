@@ -4,8 +4,10 @@
 
 use std::fs;
 use std::io::Write as _;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+
+#[cfg(unix)]
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
 use dvpn_shared::{DvpnError, ErrorKind};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
@@ -88,7 +90,10 @@ pub(crate) fn ensure_private_dir(dir: &Path) -> Result<(), DvpnError> {
         return Ok(());
     }
     fs::create_dir_all(dir)?;
+    #[cfg(unix)]
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+    #[cfg(not(unix))]
+    let _ = dir;
     Ok(())
 }
 
@@ -103,11 +108,11 @@ pub(crate) fn write_private_file_atomic(path: &Path, bytes: &[u8]) -> Result<(),
     }
     let tmp = temp_path(path);
     {
-        let mut f = fs::OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(true)
-            .mode(0o600)
+        let mut options = fs::OpenOptions::new();
+        options.create(true).write(true).truncate(true);
+        #[cfg(unix)]
+        options.mode(0o600);
+        let mut f = options
             .open(&tmp)
             .map_err(|e| {
                 DvpnError::new(

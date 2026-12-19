@@ -4,3 +4,18 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+description = "DVPNCoreSvc Windows service host: install/uninstall via sc.exe, core monitoring loop, service-status publisher"
+
+[dependencies]
+dvpn-wincommon = { path = "../common" }
+dvpn-shared = { workspace = true }
+tokio = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+windows-service = "0.7"
+chrono = { workspace = true }
+
+[dev-dependencies]
+dvpn-security = { workspace = true }
+tempfile = { workspace = true }

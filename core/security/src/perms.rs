@@ -7,8 +7,10 @@
 //! API.
 
 use std::fs;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
+
+#[cfg(unix)]
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
 use dvpn_shared::SecurityStatus;
 
@@ -38,21 +40,30 @@ pub fn check_private_file(path: &Path) -> Vec<String> {
     if !metadata.is_file() {
         issues.push(format!("{}: not a regular file", path.display()));
     }
-    let mode = metadata.permissions().mode();
-    if mode & 0o077 != 0 {
-        issues.push(format!(
-            "{}: readable by group/others (mode {:o})",
-            path.display(),
-            mode & 0o777
-        ));
+    #[cfg(unix)]
+    {
+        let mode = metadata.permissions().mode();
+        if mode & 0o077 != 0 {
+            issues.push(format!(
+                "{}: readable by group/others (mode {:o})",
+                path.display(),
+                mode & 0o777
+            ));
+        }
+        let euid = unsafe { libc::geteuid() };
+        if euid == 0 && metadata.uid() != 0 {
+            issues.push(format!(
+                "{}: not owned by root (uid {})",
+                path.display(),
+                metadata.uid()
+            ));
+        }
     }
-    let euid = unsafe { libc::geteuid() };
-    if euid == 0 && metadata.uid() != 0 {
-        issues.push(format!(
-            "{}: not owned by root (uid {})",
-            path.display(),
-            metadata.uid()
-        ));
+    #[cfg(not(unix))]
+    {
+        // Windows has no POSIX modes; file ACLs are the OS/installer's job.
+        // The existence and regular-file checks above still apply.
+        let _ = &metadata;
     }
     issues
 }
@@ -142,7 +153,7 @@ fn ca_expiry_unix(state_dir: &Path, issues: &mut Vec<String>) -> i64 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::audit::AuditLog;

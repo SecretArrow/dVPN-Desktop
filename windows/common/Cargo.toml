@@ -20,3 +20,6 @@ tracing = { workspace = true }
 toml = { workspace = true }
 chrono = { workspace = true }
 rand = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

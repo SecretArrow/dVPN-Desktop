@@ -8,8 +8,8 @@ repository.workspace = true
 [dependencies]
 dvpn-shared = { workspace = true }
 dvpn-security = { workspace = true }
+dvpn-engine = { workspace = true }
 tokio = { workspace = true }
-axum = { workspace = true }
 rustls = { workspace = true }
 tokio-rustls = { workspace = true }
 rustls-pemfile = { workspace = true }
@@ -18,4 +18,9 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 parking_lot = { workspace = true }
-futures = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+chrono = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
