@@ -20,11 +20,13 @@
 //! joins them until shutdown.
 
 pub mod auth;
+pub mod client;
 pub mod http;
 pub mod identity;
 pub mod server;
 
 pub use auth::Gatekeeper;
+pub use client::ApiUnixClient;
 pub use http::{HttpRequest, HttpResponse};
 pub use identity::ensure_server_identity;
 pub use server::ApiServer;
