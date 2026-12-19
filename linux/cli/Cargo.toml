@@ -8,11 +8,14 @@ description = "Headless management CLI for the Decentralized VPN Linux core"
 
 [dependencies]
 dvpn-shared = { workspace = true }
-dvpn-solana = { workspace = true }
+dvpn-api = { workspace = true }
+dvpn-security = { workspace = true }
 tokio = { workspace = true }
 clap = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-anyhow = { workspace = true }
-tracing = { workspace = true }
 chrono = { workspace = true }
+
+[dev-dependencies]
+dvpn-engine = { workspace = true }
+tempfile = { workspace = true }

@@ -23,7 +23,9 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
 
         // ---- status / monitoring ----
         ApiRequest::GetStatus => ApiResponse::Status(status_snapshot(ctx, &actor)),
-        ApiRequest::GetHealth => ApiResponse::Health(ctx.health.read().clone()),
+        ApiRequest::GetHealth => ApiResponse::Health {
+            components: ctx.health.read().clone(),
+        },
         ApiRequest::GetMetrics => {
             let sessions = crate::session::daemon_sessions(ctx).await;
             let up = ctx.shared.started.elapsed().as_secs();
@@ -33,10 +35,12 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
         ApiRequest::RunConnectivityTest => {
             let results = connectivity_test(ctx).await;
             *ctx.last_connectivity.lock() = results.clone();
-            ApiResponse::Connectivity(results)
+            ApiResponse::Connectivity { results }
         }
         ApiRequest::GetHistory { limit } => {
-            ApiResponse::History(ctx.history.lock().tail(limit.min(200)))
+            ApiResponse::History {
+            entries: ctx.history.lock().tail(limit.min(200)),
+        }
         }
 
         // ---- sentinel / nodes ----
@@ -56,7 +60,7 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
                 )
                 .await
             {
-                Ok(nodes) => ApiResponse::Nodes(nodes),
+                Ok(nodes) => ApiResponse::Nodes { nodes },
                 Err(e) => err(e),
             }
         }
@@ -69,7 +73,9 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
         }
         ApiRequest::InspectNode { address } => inspect_node(ctx, &address).await,
         ApiRequest::ListSessions => {
-            ApiResponse::Sessions(crate::session::daemon_sessions(ctx).await)
+            ApiResponse::Sessions {
+            sessions: crate::session::daemon_sessions(ctx).await,
+        }
         }
         ApiRequest::WatchSession { id } => {
             // Poll-based watch: return the freshest snapshot of that session.
@@ -86,7 +92,7 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
                     .map(|c| c.session.clone())
             });
             match snapshot {
-                Some(s) => ApiResponse::Sessions(vec![s]),
+                Some(s) => ApiResponse::Sessions { sessions: vec![s] },
                 None => err(DvpnError::new(
                     ErrorKind::Conflict,
                     format!("session '{id}' is not known to the engine"),
@@ -96,14 +102,14 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
         }
         ApiRequest::ListChannels => match ctx.ensure_vpn().await {
             Ok(vpn) => match vpn.list_channels().await {
-                Ok(channels) => ApiResponse::ChannelList(channels),
+                Ok(channels) => ApiResponse::ChannelList { channels },
                 Err(e) => err(e),
             },
             Err(e) => err(e),
         },
         ApiRequest::ListTickets => match ctx.ensure_vpn().await {
             Ok(vpn) => match vpn.list_tickets().await {
-                Ok(tickets) => ApiResponse::Tickets(tickets),
+                Ok(tickets) => ApiResponse::Tickets { tickets },
                 Err(e) => err(e),
             },
             Err(e) => err(e),
@@ -137,7 +143,9 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
             Err(e) => err(e),
         },
         ApiRequest::GetConnection => {
-            ApiResponse::Connection(crate::session::connection_view(ctx).await)
+            ApiResponse::Connection {
+                connection: crate::session::connection_view(ctx).await,
+            }
         }
 
         // ---- wallet / blockchain ----
@@ -156,7 +164,7 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
             Ok(owner) => {
                 let chain = ctx.chain.read().clone();
                 match chain.transactions(&owner, limit.min(100) as u16).await {
-                    Ok(txs) => ApiResponse::Transactions(txs),
+                    Ok(txs) => ApiResponse::Transactions { transactions: txs },
                     Err(e) => err(e),
                 }
             }
@@ -177,7 +185,9 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
         }
 
         // ---- devices ----
-        ApiRequest::ListDevices => ApiResponse::Devices(ctx.devices.list()),
+        ApiRequest::ListDevices => ApiResponse::Devices {
+            devices: ctx.devices.list(),
+        },
         ApiRequest::RevokeDevice { device_id } => match ctx.devices.revoke(&device_id) {
             Ok(_) => ApiResponse::DeviceRevoked { device_id },
             Err(e) => err(e),
@@ -199,9 +209,11 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
 
         // ---- security ----
         ApiRequest::SecurityStatus => ApiResponse::Security(security_status(ctx)),
-        ApiRequest::ListCertificates => ApiResponse::Certificates(certificates(ctx)),
+        ApiRequest::ListCertificates => ApiResponse::Certificates {
+            certificates: certificates(ctx),
+        },
         ApiRequest::AuditLog { limit } => match ctx.audit.tail(limit.min(500)).await {
-            Ok(events) => ApiResponse::Audit(events),
+            Ok(events) => ApiResponse::Audit { events },
             Err(e) => err(e),
         },
 
@@ -210,7 +222,9 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
             since_unix,
             filter,
             limit,
-        } => ApiResponse::Logs(logs(ctx, since_unix, filter.as_deref(), limit.min(500))),
+        } => ApiResponse::Logs {
+            entries: logs(ctx, since_unix, filter.as_deref(), limit.min(500)),
+        },
     }
 }
 

@@ -375,7 +375,7 @@ async fn engine_reaches_core_ready_and_answers_ping() {
         other => panic!("expected Pong, got {other:?}"),
     }
     match req(&handle, ApiRequest::GetHealth).await {
-        ApiResponse::Health(h) => assert!(h.iter().all(|c| c.healthy), "{h:?}"),
+        ApiResponse::Health { components: h } => assert!(h.iter().all(|c| c.healthy), "{h:?}"),
         other => panic!("expected Health, got {other:?}"),
     }
 }
@@ -400,7 +400,9 @@ async fn connect_verifies_data_plane_and_sets_connected() {
     poll_vpn(&handle, VpnState::Connected, Duration::from_secs(3)).await;
 
     match req(&handle, ApiRequest::GetConnection).await {
-        ApiResponse::Connection(Some(view)) => {
+        ApiResponse::Connection {
+            connection: Some(view),
+        } => {
             assert_eq!(view.tunnel.interface, "dvpn-c0");
             assert!(view.tunnel.data_plane_verified, "handshake is fresh");
             assert_eq!(view.session.expect("session").node, "nodeA");
@@ -410,7 +412,7 @@ async fn connect_verifies_data_plane_and_sets_connected() {
     }
 
     match req(&handle, ApiRequest::GetHistory { limit: 10 }).await {
-        ApiResponse::History(h) => assert_eq!(h.len(), 1, "one open history entry"),
+        ApiResponse::History { entries: h } => assert_eq!(h.len(), 1, "one open history entry"),
         other => panic!("expected History, got {other:?}"),
     }
 
@@ -499,7 +501,9 @@ async fn recovery_reconnects_after_session_end() {
     poll_vpn(&handle, VpnState::Connected, Duration::from_secs(3)).await;
 
     match req(&handle, ApiRequest::GetConnection).await {
-        ApiResponse::Connection(Some(view)) => {
+        ApiResponse::Connection {
+            connection: Some(view),
+        } => {
             assert_eq!(view.session.expect("session").id, "fake-2");
         }
         other => panic!("expected Connection, got {other:?}"),

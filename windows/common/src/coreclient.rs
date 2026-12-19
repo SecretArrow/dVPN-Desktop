@@ -234,7 +234,7 @@ impl CoreClient {
     /// Current/last connection view (`GetConnection`).
     pub async fn get_connection(&self) -> Result<Option<ConnectionView>, DvpnError> {
         match self.request(ApiRequest::GetConnection).await? {
-            ApiResponse::Connection(view) => Ok(view),
+            ApiResponse::Connection { connection: view } => Ok(view),
             other => Err(unexpected("get_connection", other)),
         }
     }
@@ -292,7 +292,7 @@ impl CoreClient {
             })
             .await?
         {
-            ApiResponse::Nodes(nodes) => Ok(nodes),
+            ApiResponse::Nodes { nodes } => Ok(nodes),
             other => Err(unexpected("list_nodes", other)),
         }
     }
@@ -336,7 +336,7 @@ impl CoreClient {
     /// Session history (`ListSessions`).
     pub async fn list_sessions(&self) -> Result<Vec<SessionInfo>, DvpnError> {
         match self.request(ApiRequest::ListSessions).await? {
-            ApiResponse::Sessions(sessions) => Ok(sessions),
+            ApiResponse::Sessions { sessions } => Ok(sessions),
             other => Err(unexpected("list_sessions", other)),
         }
     }
@@ -371,7 +371,7 @@ impl CoreClient {
             .request(ApiRequest::ListTransactions { limit })
             .await?
         {
-            ApiResponse::Transactions(txs) => Ok(txs),
+            ApiResponse::Transactions { transactions: txs } => Ok(txs),
             other => Err(unexpected("list_transactions", other)),
         }
     }
@@ -390,7 +390,7 @@ impl CoreClient {
     /// Registered devices (`ListDevices`).
     pub async fn list_devices(&self) -> Result<Vec<DeviceInfo>, DvpnError> {
         match self.request(ApiRequest::ListDevices).await? {
-            ApiResponse::Devices(devices) => Ok(devices),
+            ApiResponse::Devices { devices } => Ok(devices),
             other => Err(unexpected("list_devices", other)),
         }
     }

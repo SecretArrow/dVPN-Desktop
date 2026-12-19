@@ -170,13 +170,21 @@ pub enum ApiResponse {
     },
 
     Status(StatusSnapshot),
-    Health(Vec<ComponentHealth>),
+    Health {
+        components: Vec<ComponentHealth>,
+    },
     Metrics(MetricsSnapshot),
     Diagnostics(DiagnosticsReport),
-    Connectivity(Vec<ConnectivityResult>),
-    History(Vec<HistoryEntry>),
+    Connectivity {
+        results: Vec<ConnectivityResult>,
+    },
+    History {
+        entries: Vec<HistoryEntry>,
+    },
 
-    Nodes(Vec<NodeEntry>),
+    Nodes {
+        nodes: Vec<NodeEntry>,
+    },
     Node(NodeEntry),
     NodeInspection {
         node: NodeEntry,
@@ -184,9 +192,15 @@ pub enum ApiResponse {
         signed_metadata_valid: bool,
         detail: String,
     },
-    Sessions(Vec<SessionInfo>),
-    ChannelList(Vec<ChannelInfo>),
-    Tickets(Vec<TicketInfo>),
+    Sessions {
+        sessions: Vec<SessionInfo>,
+    },
+    ChannelList {
+        channels: Vec<ChannelInfo>,
+    },
+    Tickets {
+        tickets: Vec<TicketInfo>,
+    },
     SentinelStatus(SentinelStatusInfo),
 
     ConnectAccepted {
@@ -199,17 +213,23 @@ pub enum ApiResponse {
     Reconnected {
         session: SessionInfo,
     },
-    Connection(Option<ConnectionView>),
+    Connection {
+        connection: Option<ConnectionView>,
+    },
 
     Wallet(WalletStatusInfo),
     Balances(BalanceInfo),
-    Transactions(Vec<TransactionInfo>),
+    Transactions {
+        transactions: Vec<TransactionInfo>,
+    },
     RpcStatus(RpcStatusInfo),
     NetworkChanged {
         network: NetworkEnv,
     },
 
-    Devices(Vec<DeviceInfo>),
+    Devices {
+        devices: Vec<DeviceInfo>,
+    },
     DeviceRevoked {
         device_id: String,
     },
@@ -225,10 +245,16 @@ pub enum ApiResponse {
     },
 
     Security(SecurityStatus),
-    Certificates(Vec<CertificateInfo>),
-    Audit(Vec<AuditEvent>),
+    Certificates {
+        certificates: Vec<CertificateInfo>,
+    },
+    Audit {
+        events: Vec<AuditEvent>,
+    },
 
-    Logs(Vec<LogEntry>),
+    Logs {
+        entries: Vec<LogEntry>,
+    },
 
     /// Error response (also used for transport-level errors).
     Error {
@@ -341,3 +367,197 @@ pub mod toml_spanning_value {
 
 /// Stable protocol error kinds (mapped into `DvpnError` by the server).
 pub const ERR_PROTOCOL_MISMATCH: ErrorKind = ErrorKind::Conflict;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every response variant must survive a JSON round trip.
+    ///
+    /// Regression guard: `ApiResponse` is internally tagged (`tag = "op"`),
+    /// and serde only supports internally tagged newtype variants whose
+    /// payload is a struct/map.  List responses therefore use struct
+    /// variants — a tuple variant over `Vec` fails at serialization time
+    /// with "cannot serialize tagged newtype variant ... containing a
+    /// sequence", which in-process tests never notice because they match on
+    /// the enum without going over the wire.
+    #[test]
+    fn response_variants_roundtrip_through_json() {
+        let cases: Vec<ApiResponse> = vec![
+            ApiResponse::Pong {
+                version: 1,
+                protocol: PROTOCOL_VERSION,
+                network: NetworkEnv::Devnet,
+            },
+            ApiResponse::Status(StatusSnapshot::default()),
+            ApiResponse::Health {
+                components: vec![ComponentHealth {
+                    component: "rpc".into(),
+                    healthy: true,
+                    state: "ok".into(),
+                    detail: String::new(),
+                }],
+            },
+            ApiResponse::Metrics(MetricsSnapshot::default()),
+            ApiResponse::Diagnostics(DiagnosticsReport::default()),
+            ApiResponse::Connectivity {
+                results: vec![ConnectivityResult {
+                    test: "dns".into(),
+                    ok: false,
+                    latency_ms: None,
+                    detail: "no answer".into(),
+                }],
+            },
+            ApiResponse::History {
+                entries: vec![HistoryEntry {
+                    started_at: Some(1),
+                    ended_at: None,
+                    node: "n".into(),
+                    state: "FAILED".into(),
+                    rx_bytes: 1,
+                    tx_bytes: 2,
+                    reason: "test".into(),
+                }],
+            },
+            ApiResponse::Nodes {
+                nodes: vec![NodeEntry::default()],
+            },
+            ApiResponse::Node(NodeEntry::default()),
+            ApiResponse::NodeInspection {
+                node: NodeEntry::default(),
+                reachable: true,
+                signed_metadata_valid: false,
+                detail: "probe".into(),
+            },
+            ApiResponse::Sessions {
+                sessions: vec![SessionInfo::default()],
+            },
+            ApiResponse::ChannelList {
+                channels: vec![ChannelInfo::default()],
+            },
+            ApiResponse::Tickets {
+                tickets: vec![TicketInfo::default()],
+            },
+            ApiResponse::SentinelStatus(SentinelStatusInfo::default()),
+            ApiResponse::ConnectAccepted {
+                session: SessionInfo::default(),
+            },
+            ApiResponse::Disconnected {
+                kill_switch_released: true,
+                dns_reverted: false,
+            },
+            ApiResponse::Reconnected {
+                session: SessionInfo::default(),
+            },
+            ApiResponse::Connection {
+                connection: None,
+            },
+            ApiResponse::Connection {
+                connection: Some(ConnectionView::default()),
+            },
+            ApiResponse::Wallet(WalletStatusInfo::default()),
+            ApiResponse::Balances(BalanceInfo::default()),
+            ApiResponse::Transactions {
+                transactions: vec![TransactionInfo {
+                    signature: "sig".into(),
+                    block_time: Some(2),
+                    status: "confirmed".into(),
+                    fee_lamports: 5000,
+                    slot: 7,
+                    error: None,
+                }],
+            },
+            ApiResponse::RpcStatus(RpcStatusInfo::default()),
+            ApiResponse::NetworkChanged {
+                network: NetworkEnv::Mainnet,
+            },
+            ApiResponse::Devices {
+                devices: vec![DeviceInfo {
+                    device_id: "ab12cd34".into(),
+                    common_name: "cn".into(),
+                    fingerprint: "f".into(),
+                    os: "windows".into(),
+                    hostname: "h".into(),
+                    authorized_at: 1,
+                    last_seen: None,
+                    revoked: false,
+                    active_sessions: 0,
+                    note: None,
+                }],
+            },
+            ApiResponse::DeviceRevoked {
+                device_id: "ab12cd34".into(),
+            },
+            ApiResponse::Config(DvpnConfigView::default()),
+            ApiResponse::ConfigSet {
+                applied: true,
+                restart_required: true,
+            },
+            ApiResponse::ConfigValidation {
+                valid: false,
+                issues: vec!["api.port must be 1-65535".into()],
+            },
+            ApiResponse::Security(SecurityStatus::default()),
+            ApiResponse::Certificates {
+                certificates: vec![CertificateInfo {
+                    kind: "ca".into(),
+                    subject: "CN=dvpn root ca".into(),
+                    fingerprint: "aa".into(),
+                    not_after_unix: 9,
+                    valid: true,
+                }],
+            },
+            ApiResponse::Audit {
+                events: vec![AuditEvent {
+                    timestamp_unix: 3,
+                    actor: "local".into(),
+                    action: "connect".into(),
+                    outcome: "ok".into(),
+                    target: None,
+                }],
+            },
+            ApiResponse::Logs {
+                entries: vec![LogEntry {
+                    timestamp_unix: 4,
+                    level: "INFO".into(),
+                    component: "engine".into(),
+                    message: "hello".into(),
+                }],
+            },
+            ApiResponse::Error {
+                error: crate::DvpnError::new(ErrorKind::Conflict, "busy"),
+            },
+        ];
+
+        for (i, resp) in cases.into_iter().enumerate() {
+            let wire = serde_json::to_string(&resp)
+                .unwrap_or_else(|e| panic!("variant #{i} must serialize: {e}"));
+            let back: ApiResponse = serde_json::from_str(&wire)
+                .unwrap_or_else(|e| panic!("variant #{i} must deserialize ({wire}): {e}"));
+            let again = serde_json::to_string(&back).expect("re-serialize");
+            assert_eq!(wire, again, "variant #{i} round trip must be stable");
+        }
+    }
+
+    #[test]
+    fn list_response_wire_shape_is_flat() {
+        let wire = serde_json::to_string(&ApiResponse::Nodes { nodes: vec![] }).expect("serde");
+        assert_eq!(wire, r#"{"op":"nodes","nodes":[]}"#);
+        let wire =
+            serde_json::to_string(&ApiResponse::Health { components: vec![] }).expect("serde");
+        assert_eq!(wire, r#"{"op":"health","components":[]}"#);
+    }
+
+    #[test]
+    fn request_envelope_carries_tag() {
+        let req = ApiRequest::ListNodes {
+            limit: 5,
+            country: Some("DE".into()),
+            protocol: None,
+        };
+        let wire = serde_json::to_string(&ApiEnvelope::new(req, 7)).expect("serde");
+        assert!(wire.contains(r#""op":"list_nodes""#), "{wire}");
+        let back: ApiEnvelope = serde_json::from_str(&wire).expect("deserialize");
+        assert_eq!(back.nonce, 7);
+    }
+}

@@ -1275,15 +1275,16 @@ dependencies = [
 name = "dvpnctl"
 version = "1.0.0"
 dependencies = [
- "anyhow",
  "chrono",
  "clap",
+ "dvpn-api",
+ "dvpn-engine",
+ "dvpn-security",
  "dvpn-shared",
- "dvpn-solana",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
- "tracing",
 ]
 
 [[package]]
