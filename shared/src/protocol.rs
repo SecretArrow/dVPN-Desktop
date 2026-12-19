@@ -14,8 +14,9 @@
 //!   rejects non-increasing nonces per device (replay protection).
 //! * `timestamp_ms` must be within +-90 s of server time.
 
+use crate::states::{NetworkEnv, StatusSnapshot};
 use crate::types::*;
-use crate::{ErrorKind, NetworkEnv};
+use crate::ErrorKind;
 use serde::{Deserialize, Serialize};
 
 pub const PROTOCOL_VERSION: u32 = 1;

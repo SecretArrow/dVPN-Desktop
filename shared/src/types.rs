@@ -298,7 +298,7 @@ mod ts_opt {
 
     pub fn serialize<S: Serializer>(v: &Option<i64>, s: S) -> Result<S::Ok, S::Error> {
         match v {
-            Some(t) => s.serialize_i64(t),
+            Some(t) => s.serialize_i64(*t),
             None => s.serialize_none(),
         }
     }

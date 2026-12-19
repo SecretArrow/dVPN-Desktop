@@ -101,6 +101,12 @@ impl AuthState {
     }
 }
 
+impl Default for AuthState {
+    fn default() -> Self {
+        Self::NotRegistered
+    }
+}
+
 /// Composite state machine surfaced by `status`/dashboard.  The variants
 /// required by the specification appear verbatim.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,6 +140,12 @@ impl OperationalState {
             Self::TunnelFailed => "TUNNEL_FAILED",
             Self::NetworkUnavailable => "NETWORK_UNAVAILABLE",
         }
+    }
+}
+
+impl Default for OperationalState {
+    fn default() -> Self {
+        Self::CoreOffline
     }
 }
 
