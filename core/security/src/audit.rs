@@ -7,7 +7,6 @@
 //! the API server never blocks on audit IO.
 
 use std::fs;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use dvpn_shared::protocol::AuditEvent;
@@ -45,13 +44,8 @@ impl AuditLog {
             util::ensure_private_dir(parent)?;
         }
         if !self.path.exists() {
-            match fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .mode(0o600)
-                .open(&self.path)
-            {
-                Ok(_) => tracing::debug!(path = %self.path.display(), "audit log created"),
+            match open_create_private(&self.path) {
+                Ok(()) => tracing::debug!(path = %self.path.display(), "audit log created"),
                 // Another task created it concurrently — fine.
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(e) => {
@@ -167,6 +161,29 @@ fn find_ascii_ci(haystack: &str, needle: &str) -> Option<usize> {
         return None;
     }
     (0..=h.len() - n.len()).find(|&i| h[i..i + n.len()].eq_ignore_ascii_case(n))
+}
+
+/// Creates the log file without truncation (0600 on unix; Windows ACLs
+/// are the OS's job).
+fn open_create_private(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .mode(0o600)
+            .open(path)?;
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(path)?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
