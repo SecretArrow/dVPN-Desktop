@@ -12,9 +12,10 @@
 //!   argument keys identical to the Rust parameter names (e.g.
 //!   `invoke('cmd_revoke_device', { device_id: ... })`).
 
+use dvpn_shared::protocol::{RpcStatusInfo, WalletStatusInfo};
 use dvpn_shared::{
     BalanceInfo, DeviceInfo, DiagnosticsReport, DvpnError, ErrorKind, NetworkEnv, NodeEntry,
-    RpcStatusInfo, SessionInfo, StatusSnapshot, TransactionInfo, WalletStatusInfo,
+    SessionInfo, StatusSnapshot, TransactionInfo,
 };
 use dvpn_wincommon::coreclient::CoreClient;
 use dvpn_wincommon::settings::WinSettings;
