@@ -1,0 +1,28 @@
+[Unit]
+Description=Decentralized VPN - Linux Network Core
+Documentation=https://github.com/SecretArrow/dVPN-Desktop
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/dvpn-core run
+Environment=RUST_LOG=info
+# state under /var/lib/dvpn, runtime under /run/dvpn, logs via journald
+RuntimeDirectory=dvpn
+StateDirectory=dvpn
+Restart=on-failure
+RestartSec=2
+# bounded restarts: 5 starts within 60s then stop (exponential backoff is
+# applied by the internal recovery supervisor as well)
+StartLimitIntervalSec=60
+StartLimitBurst=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+# privilege separation: the core must run as root for network configuration;
+# it drops privileges for unprivileged subprocesses and the API listener.
+User=root
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

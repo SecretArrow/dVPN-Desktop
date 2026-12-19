@@ -1,0 +1,52 @@
+# Default configuration for the Decentralized VPN Linux core.
+# Managed by dvpnctl (config set/show/validate); validated schema v1.
+
+version = 1
+network = "devnet"
+
+[rpc]
+timeout_secs = 30
+max_retries = 3
+
+[api]
+unix_socket = "/run/dvpn/api.sock"
+bind = "0.0.0.0"
+port = 7443
+max_sessions_per_device = 2
+rate_limit_per_minute = 120
+device_cert_days = 397
+
+[sentinel]
+instance = "c0"
+payment_mode = "voucher"
+default_escrow_base_units = 10000000000
+kill_switch = true
+allow_lan = false
+preferred_protocols = ["wireguard"]
+state_root = "/var/lib/sentinel-dvpn"
+
+[routing]
+mode = "full"
+ipv6 = true
+
+[dns]
+policy = "system"
+leak_protection = true
+
+[wallet]
+owner_key_path = "/var/lib/dvpn/wallet/owner.json"
+
+[monitor]
+interval_secs = 10
+
+[monitor.recovery]
+enabled = true
+max_retries = 5
+backoff_start_secs = 2
+backoff_max_secs = 300
+single_flight = true
+
+[logging]
+level = "info"
+retention_days = 14
+redact_secrets = true

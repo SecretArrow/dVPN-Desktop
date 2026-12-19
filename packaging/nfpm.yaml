@@ -1,0 +1,34 @@
+name: dvpn
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: none
+section: net
+priority: optional
+maintainer: SecretArrow <secretarrow@users.noreply.github.com>
+description: |
+  Decentralized VPN — Linux network core (Rust) integrating the Sentinel
+  Solana dVPN network: official sentinel-dvpnd orchestration, native Solana
+  registry access, dvpnctl management CLI and systemd services.
+homepage: https://github.com/SecretArrow/dVPN-Desktop
+license: Apache-2.0
+
+contents:
+  - src: target/release/dvpn-core
+    dst: /usr/bin/dvpn-core
+  - src: target/release/dvpnctl
+    dst: /usr/bin/dvpnctl
+  - src: packaging/systemd/dvpn-core.service
+    dst: /lib/systemd/system/dvpn-core.service
+  - src: packaging/systemd/dvpn-monitor.service
+    dst: /lib/systemd/system/dvpn-monitor.service
+  - src: packaging/systemd/dvpn-api.service
+    dst: /lib/systemd/system/dvpn-api.service
+  - src: packaging/config/config.toml
+    dst: /etc/dvpn/config.toml
+    type: config
+
+scripts:
+  postinstall: packaging/scripts/postinstall.sh
+  preremove: packaging/scripts/preremove.sh
+  postremove: packaging/scripts/postremove.sh

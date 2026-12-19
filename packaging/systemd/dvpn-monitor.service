@@ -1,0 +1,16 @@
+[Unit]
+Description=Decentralized VPN - Health Monitor and Recovery Supervisor
+Documentation=https://github.com/SecretArrow/dVPN-Desktop
+After=dvpn-core.service
+BindsTo=dvpn-core.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/dvpn-core monitor
+Environment=RUST_LOG=info
+Restart=on-failure
+RestartSec=5
+User=root
+
+[Install]
+WantedBy=multi-user.target

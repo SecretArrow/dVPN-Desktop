@@ -1,0 +1,17 @@
+[Unit]
+Description=Decentralized VPN - Management API (mTLS endpoint for Windows clients)
+Documentation=https://github.com/SecretArrow/dVPN-Desktop
+After=dvpn-core.service
+BindsTo=dvpn-core.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/dvpn-core api
+Environment=RUST_LOG=info
+RuntimeDirectory=dvpn
+Restart=on-failure
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target
