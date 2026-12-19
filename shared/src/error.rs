@@ -121,7 +121,13 @@ pub struct DvpnError {
 
 impl DvpnError {
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
-        Self { kind, message: message.into(), details: None, source: None, retryable: false }
+        Self {
+            kind,
+            message: message.into(),
+            details: None,
+            source: None,
+            retryable: false,
+        }
     }
 
     pub fn with_details(mut self, details: serde_json::Value) -> Self {
@@ -168,7 +174,10 @@ impl From<toml::de::Error> for DvpnError {
 
 impl From<toml::ser::Error> for DvpnError {
     fn from(e: toml::ser::Error) -> Self {
-        DvpnError::new(ErrorKind::InvalidConfig, format!("toml serialize error: {e}"))
+        DvpnError::new(
+            ErrorKind::InvalidConfig,
+            format!("toml serialize error: {e}"),
+        )
     }
 }
 

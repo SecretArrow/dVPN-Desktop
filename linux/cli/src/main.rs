@@ -1,1 +1,3 @@
-fn main() { println!("dvpnctl placeholder"); }
+fn main() {
+    println!("dvpnctl placeholder");
+}

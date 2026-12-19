@@ -82,7 +82,12 @@ pub struct RpcSection {
 
 impl Default for RpcSection {
     fn default() -> Self {
-        Self { url: None, ws_url: None, timeout_secs: 30, max_retries: 3 }
+        Self {
+            url: None,
+            ws_url: None,
+            timeout_secs: 30,
+            max_retries: 3,
+        }
     }
 }
 
@@ -275,13 +280,21 @@ impl Default for RoutingSection {
             exclude_cidrs: vec![],
             allow_lan: false,
             ipv6: true,
-            management_cidrs: vec!["10.0.0.0/8".into(), "172.16.0.0/12".into(), "192.168.0.0/16".into()],
+            management_cidrs: vec![
+                "10.0.0.0/8".into(),
+                "172.16.0.0/12".into(),
+                "192.168.0.0/16".into(),
+            ],
         }
     }
 }
 
 fn d_mgnt_cidrs() -> Vec<String> {
-    vec!["10.0.0.0/8".into(), "172.16.0.0/12".into(), "192.168.0.0/16".into()]
+    vec![
+        "10.0.0.0/8".into(),
+        "172.16.0.0/12".into(),
+        "192.168.0.0/16".into(),
+    ]
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -331,7 +344,10 @@ pub struct WalletSection {
 
 impl Default for WalletSection {
     fn default() -> Self {
-        Self { owner_key_path: "/var/lib/dvpn/wallet/owner.json".into(), token_account: None }
+        Self {
+            owner_key_path: "/var/lib/dvpn/wallet/owner.json".into(),
+            token_account: None,
+        }
     }
 }
 
@@ -431,7 +447,12 @@ pub struct LogSection {
 
 impl Default for LogSection {
     fn default() -> Self {
-        Self { level: "info".into(), json: false, retention_days: 14, redact_secrets: true }
+        Self {
+            level: "info".into(),
+            json: false,
+            retention_days: 14,
+            redact_secrets: true,
+        }
     }
 }
 
@@ -523,9 +544,8 @@ impl DvpnConfig {
             v.push("api.rate_limit_per_minute must be >= 6".into());
         }
         let tag = &self.sentinel.instance;
-        let valid_tag = tag.len() >= 2
-            && tag.starts_with('c')
-            && tag[1..].chars().all(|c| c.is_ascii_digit());
+        let valid_tag =
+            tag.len() >= 2 && tag.starts_with('c') && tag[1..].chars().all(|c| c.is_ascii_digit());
         if !valid_tag {
             v.push(format!("sentinel.instance must match c<N>, got '{tag}'"));
         }
@@ -574,9 +594,9 @@ impl DvpnConfig {
         if self.rpc.timeout_secs == 0 {
             v.push("rpc.timeout_secs must be >= 1".into());
         }
-        let ok_level = ["error", "warn", "info", "debug", "trace"].iter().any(|l| {
-            self.logging.level == *l || self.logging.level.starts_with(&format!("{l},"))
-        });
+        let ok_level = ["error", "warn", "info", "debug", "trace"]
+            .iter()
+            .any(|l| self.logging.level == *l || self.logging.level.starts_with(&format!("{l},")));
         if !ok_level {
             v.push(format!("logging.level invalid: '{}'", self.logging.level));
         }
@@ -656,7 +676,11 @@ mod tests {
     #[test]
     fn default_config_is_valid() {
         let c = DvpnConfig::default();
-        assert!(c.validation_issues().is_empty(), "{:?}", c.validation_issues());
+        assert!(
+            c.validation_issues().is_empty(),
+            "{:?}",
+            c.validation_issues()
+        );
     }
 
     #[test]
@@ -670,7 +694,10 @@ mod tests {
     fn validate_catches_split_without_nets() {
         let mut c = DvpnConfig::default();
         c.routing.mode = RoutingMode::Split;
-        assert!(c.validation_issues().iter().any(|i| i.contains("include_cidrs")));
+        assert!(c
+            .validation_issues()
+            .iter()
+            .any(|i| i.contains("include_cidrs")));
     }
 
     #[test]

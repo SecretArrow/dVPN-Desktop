@@ -55,14 +55,26 @@ pub enum ApiRequest {
     GetMetrics,
     GetDiagnostics,
     RunConnectivityTest,
-    GetHistory { limit: u32 },
+    GetHistory {
+        limit: u32,
+    },
 
     // ---- sentinel ----
-    ListNodes { limit: u32, country: Option<String>, protocol: Option<String> },
-    GetNode { address: String },
-    InspectNode { address: String },
+    ListNodes {
+        limit: u32,
+        country: Option<String>,
+        protocol: Option<String>,
+    },
+    GetNode {
+        address: String,
+    },
+    InspectNode {
+        address: String,
+    },
     ListSessions,
-    WatchSession { id: String },
+    WatchSession {
+        id: String,
+    },
     ListChannels,
     ListTickets,
     SentinelStatus,
@@ -77,35 +89,55 @@ pub enum ApiRequest {
         #[serde(default = "default_escrow")]
         escrow_base_units: u64,
     },
-    Disconnect { #[serde(default)] reason: Option<String> },
+    Disconnect {
+        #[serde(default)]
+        reason: Option<String>,
+    },
     Reconnect,
     GetConnection,
 
     // ---- wallet / blockchain ----
     WalletStatus,
     GetBalances,
-    ListTransactions { limit: u32 },
+    ListTransactions {
+        limit: u32,
+    },
     GetRpcStatus,
     /// Switching network wipes cached nodes/sessions and requires
     /// `confirm: true` — financial safety.
-    SetNetwork { network: NetworkEnv, confirm: bool },
+    SetNetwork {
+        network: NetworkEnv,
+        confirm: bool,
+    },
 
     // ---- devices ----
     ListDevices,
-    RevokeDevice { device_id: String },
+    RevokeDevice {
+        device_id: String,
+    },
 
     // ---- configuration ----
     GetConfig,
-    SetConfig { config: toml_spanning_value::TomlSpanningValue },
-    ValidateConfig { config: toml_spanning_value::TomlSpanningValue },
+    SetConfig {
+        config: toml_spanning_value::TomlSpanningValue,
+    },
+    ValidateConfig {
+        config: toml_spanning_value::TomlSpanningValue,
+    },
 
     // ---- security ----
     SecurityStatus,
     ListCertificates,
-    AuditLog { limit: u32 },
+    AuditLog {
+        limit: u32,
+    },
 
     // ---- logs ----
-    GetLogs { since_unix: Option<i64>, filter: Option<String>, limit: u32 },
+    GetLogs {
+        since_unix: Option<i64>,
+        filter: Option<String>,
+        limit: u32,
+    },
 }
 
 fn default_mode() -> PaymentMode {
@@ -130,7 +162,11 @@ pub enum PaymentMode {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum ApiResponse {
-    Pong { version: u32, protocol: u32, network: NetworkEnv },
+    Pong {
+        version: u32,
+        protocol: u32,
+        network: NetworkEnv,
+    },
 
     Status(StatusSnapshot),
     Health(Vec<ComponentHealth>),
@@ -141,29 +177,51 @@ pub enum ApiResponse {
 
     Nodes(Vec<NodeEntry>),
     Node(NodeEntry),
-    NodeInspection { node: NodeEntry, reachable: bool, signed_metadata_valid: bool, detail: String },
+    NodeInspection {
+        node: NodeEntry,
+        reachable: bool,
+        signed_metadata_valid: bool,
+        detail: String,
+    },
     Sessions(Vec<SessionInfo>),
     ChannelList(Vec<ChannelInfo>),
     Tickets(Vec<TicketInfo>),
     SentinelStatus(SentinelStatusInfo),
 
-    ConnectAccepted { session: SessionInfo },
-    Disconnected { kill_switch_released: bool, dns_reverted: bool },
-    Reconnected { session: SessionInfo },
+    ConnectAccepted {
+        session: SessionInfo,
+    },
+    Disconnected {
+        kill_switch_released: bool,
+        dns_reverted: bool,
+    },
+    Reconnected {
+        session: SessionInfo,
+    },
     Connection(Option<ConnectionView>),
 
     Wallet(WalletStatusInfo),
     Balances(BalanceInfo),
     Transactions(Vec<TransactionInfo>),
     RpcStatus(RpcStatusInfo),
-    NetworkChanged { network: NetworkEnv },
+    NetworkChanged {
+        network: NetworkEnv,
+    },
 
     Devices(Vec<DeviceInfo>),
-    DeviceRevoked { device_id: String },
+    DeviceRevoked {
+        device_id: String,
+    },
 
     Config(DvpnConfigView),
-    ConfigSet { applied: bool, restart_required: bool },
-    ConfigValidation { valid: bool, issues: Vec<String> },
+    ConfigSet {
+        applied: bool,
+        restart_required: bool,
+    },
+    ConfigValidation {
+        valid: bool,
+        issues: Vec<String>,
+    },
 
     Security(SecurityStatus),
     Certificates(Vec<CertificateInfo>),
@@ -172,7 +230,9 @@ pub enum ApiResponse {
     Logs(Vec<LogEntry>),
 
     /// Error response (also used for transport-level errors).
-    Error { error: crate::DvpnError },
+    Error {
+        error: crate::DvpnError,
+    },
 }
 
 /// Connection view = session + tunnel + verification combined.

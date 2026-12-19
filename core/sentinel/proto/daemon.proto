@@ -1,0 +1,161 @@
+// Client subset of the official Sentinel daemon gRPC API.
+//
+// Source of truth (keep in sync):
+//   sentinel-go-sdk/daemon/v1/daemon.proto (package sentinel.daemon.v1)
+// Only the messages and services needed by the dVPN client role are kept:
+// DaemonService.GetVersion and the full ClientService surface. Field numbers,
+// types and the google.protobuf.Timestamp usage are copied verbatim so this
+// stays wire-compatible with the official Go daemon.
+
+syntax = "proto3";
+
+package sentinel.daemon.v1;
+
+import "google/protobuf/timestamp.proto";
+
+message Version {
+  string commit = 1;
+  string tag = 2;
+  string network = 3;
+  string program_id = 4;
+  string mint = 5;
+}
+
+message GetVersionRequest {}
+
+message GetVersionResponse {
+  Version version = 1;
+}
+
+service DaemonService {
+  rpc GetVersion(GetVersionRequest) returns (GetVersionResponse) {}
+}
+
+message Usage {
+  uint64 rx_bytes = 1;
+  uint64 tx_bytes = 2;
+  uint64 seconds = 3;
+}
+
+message Terms {
+  uint32 basis = 1;
+  uint64 price = 2;
+  uint64 prepay = 3;
+}
+
+message NewChannel {
+  uint32 mode = 1;
+  uint64 escrow = 2;
+}
+
+message TicketRequest {
+  string provider = 1;
+  string subscription = 2;
+}
+
+message Credential {
+  oneof kind {
+    string channel = 1;
+    NewChannel new_channel = 2;
+    TicketRequest ticket_request = 3;
+    string ticket_hash = 4;
+  }
+}
+
+message Session {
+  string id = 1;
+  string node = 2;
+  string status = 3;
+  string service = 4;
+  Usage usage = 5;
+  uint64 spent = 6;
+  google.protobuf.Timestamp started_at = 7;
+  google.protobuf.Timestamp ended_at = 8;
+  string error = 9;
+  string channel = 10;
+  string ticket_hash = 11;
+  string proxy_endpoint = 12;
+}
+
+message StartSessionRequest {
+  string node = 1;
+  Credential credential = 2;
+  Terms terms = 3;
+}
+
+message StartSessionResponse {
+  Session session = 1;
+}
+
+message StopSessionRequest {
+  string id = 1;
+}
+
+message StopSessionResponse {
+  Session session = 1;
+  bool kill_switch_released = 2;
+  bool dns_revert_failed = 3;
+}
+
+message GetSessionRequest {
+  string id = 1;
+}
+
+message GetSessionResponse {
+  Session session = 1;
+}
+
+message WatchSessionRequest {
+  string id = 1;
+}
+
+message WatchSessionResponse {
+  Session session = 1;
+}
+
+message ListSessionsRequest {}
+
+message ListSessionsResponse {
+  repeated Session sessions = 1;
+}
+
+message Channel {
+  string address = 1;
+  string node = 2;
+  uint32 mode = 3;
+  uint64 escrow = 4;
+  uint64 cumulative = 5;
+  int64 opened_at = 6;
+  string status = 7;
+}
+
+message ListChannelsRequest {}
+
+message ListChannelsResponse {
+  repeated Channel channels = 1;
+}
+
+message Ticket {
+  string hash = 1;
+  string provider = 2;
+  string node = 3;
+  string subscription = 4;
+  int64 expires_at = 5;
+  uint64 data_cap_bytes = 6;
+}
+
+message ListTicketsRequest {}
+
+message ListTicketsResponse {
+  repeated Ticket tickets = 1;
+}
+
+service ClientService {
+  rpc StartSession(StartSessionRequest) returns (StartSessionResponse) {}
+  rpc StopSession(StopSessionRequest) returns (StopSessionResponse) {}
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {}
+  rpc WatchSession(WatchSessionRequest) returns (stream WatchSessionResponse) {}
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {}
+  rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse) {}
+  rpc ListTickets(ListTicketsRequest) returns (ListTicketsResponse) {}
+}

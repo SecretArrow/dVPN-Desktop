@@ -1,1 +1,3 @@
-fn main() { println!("dvpn-core placeholder"); }
+fn main() {
+    println!("dvpn-core placeholder");
+}

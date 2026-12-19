@@ -9,10 +9,18 @@ repository.workspace = true
 dvpn-shared = { workspace = true }
 tonic = { workspace = true }
 prost = { workspace = true }
+# Generated code references `::prost_types::Timestamp` for the well-known types.
+prost-types = "0.13"
 tokio = { workspace = true }
-thiserror = { workspace = true }
-serde = { workspace = true }
-serde_json = { workspace = true }
 tracing = { workspace = true }
-async-trait = { workspace = true }
 futures = { workspace = true }
+serde_json = { workspace = true }
+# Needed to build the unix-domain-socket connector handed to
+# `tonic::transport::Endpoint::connect_with_connector`.
+http = "1"
+tower = { version = "0.4", default-features = false }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+
+[build-dependencies]
+tonic-build = { workspace = true }
+protox = { workspace = true }

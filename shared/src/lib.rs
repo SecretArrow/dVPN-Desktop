@@ -11,7 +11,7 @@ pub mod protocol;
 pub mod states;
 pub mod types;
 
-pub use config::{DvpnConfig, RoutingMode, DnsPolicy};
+pub use config::{DnsPolicy, DvpnConfig, RoutingMode};
 pub use error::{DvpnError, ErrorKind, Result};
 pub use protocol::{ApiEnvelope, ApiRequest, ApiResponse, PROTOCOL_VERSION};
 pub use states::{AuthState, CoreState, NetworkEnv, OperationalState, StatusSnapshot, VpnState};
