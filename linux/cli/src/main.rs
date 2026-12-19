@@ -225,7 +225,8 @@ async fn main() {
         Command::RpcStatus => {
             let net = effective_network(&cli);
             let reg = registry(net, cli.json);
-            match reg.health().await {
+            let h = reg.health().await;
+            match Ok::<_, dvpn_shared::DvpnError>(h) {
                 Ok(h) => {
                     if cli.json {
                         out_json(&h);
