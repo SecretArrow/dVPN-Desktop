@@ -612,12 +612,22 @@ impl DvpnConfig {
         let mut tmp: PathBuf = path.to_path_buf();
         tmp.set_extension("toml.tmp");
         {
-            use std::os::unix::fs::PermissionsExt;
-            let mut f = fs::File::create(&tmp)?;
-            f.write_all(body.as_bytes())?;
-            f.sync_all()?;
-            let perms = fs::Permissions::from_mode(0o600);
-            fs::set_permissions(&tmp, perms)?;
+            // 0600 on unix; Windows ACLs are the OS's job.
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mut f = fs::File::create(&tmp)?;
+                f.write_all(body.as_bytes())?;
+                f.sync_all()?;
+                let perms = fs::Permissions::from_mode(0o600);
+                fs::set_permissions(&tmp, perms)?;
+            }
+            #[cfg(not(unix))]
+            {
+                let mut f = fs::File::create(&tmp)?;
+                f.write_all(body.as_bytes())?;
+                f.sync_all()?;
+            }
         }
         fs::rename(&tmp, path)?;
         // fsync the directory so the rename is durable.
@@ -709,6 +719,7 @@ mod tests {
         assert_eq!(back.api.port, 7443);
     }
 
+    #[cfg(unix)]
     #[test]
     fn atomic_save_permissions() {
         let dir = std::env::temp_dir().join(format!("dvpn-test-{}", std::process::id()));
