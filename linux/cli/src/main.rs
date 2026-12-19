@@ -203,10 +203,10 @@ async fn main() {
                 Err(e) => fail(e, cli.json),
             }
         }
-        Command::Balance { address } => {
+        Command::Balance { ref address } => {
             let net = effective_network(&cli);
             let reg = registry(net, cli.json);
-            match reg.wallet_balances(&address).await {
+            match reg.wallet_balances(address).await {
                 Ok(b) => {
                     if cli.json {
                         out_json(&b);
