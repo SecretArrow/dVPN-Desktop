@@ -1,0 +1,25 @@
+[package]
+name = "dvpn-daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+dvpn-shared = { workspace = true }
+dvpn-engine = { workspace = true }
+dvpn-api = { workspace = true }
+dvpn-monitor = { workspace = true }
+dvpn-security = { workspace = true }
+dvpn-net = { workspace = true }
+dvpn-sentinel = { workspace = true }
+dvpn-solana = { workspace = true }
+tokio = { workspace = true }
+clap = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "dvpn-core"
+path = "src/main.rs"
