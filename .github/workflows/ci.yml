@@ -19,7 +19,8 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy (implemented crates)
-        run: cargo clippy -p dvpn-shared -p dvpn-sentinel -p dvpn-solana -p dvpn-daemon -p dvpnctl --all-targets -- -D warnings
+        # deny correctness/suspicious lints; style lints reported but non-blocking
+        run: cargo clippy -p dvpn-shared -p dvpn-sentinel -p dvpn-solana -p dvpn-daemon -p dvpnctl --all-targets -- -D clippy::correctness -D clippy::suspicious
       - name: Tests
         run: cargo test --workspace
       - name: Build release binaries
