@@ -32,13 +32,18 @@ jobs:
         run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.41.0
       - name: Package deb + rpm
         env:
-          VERSION: ${{ github.ref_name == 'v' && '0.0.0' || github.ref_name }}
           ARCH: ${{ matrix.nfpm-arch }}
         run: |
           mkdir -p dist
-          V="${GITHUB_REF_NAME#v}"; [ "$GITHUB_REF_NAME" = "${GITHUB_REF_NAME#v}" ] || VERSION="$V"
-          nfpm package -f packaging/nfpm.yaml -t deb -p "dist/dvpn_${VERSION}_linux_${{ matrix.triple }}.deb"
-          nfpm package -f packaging/nfpm.yaml -t rpm -p "dist/dvpn_${VERSION}_linux_${{ matrix.triple }}.rpm"
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          V="${GITHUB_REF_NAME#v}"
+          case "$V" in ""|main|master) V="0.0.0-dev";; esac
+          VERSION="$V"
+          sed -e "s/\${VERSION}/${VERSION}/g" -e "s/\${ARCH}/${ARCH}/g" \
+            packaging/nfpm.yaml > nfpm.generated.yaml
+          nfpm --version
+          nfpm package -f nfpm.generated.yaml -t deb -p "dist/dvpn_${VERSION}_linux_${{ matrix.triple }}.deb"
+          nfpm package -f nfpm.generated.yaml -t rpm -p "dist/dvpn_${VERSION}_linux_${{ matrix.triple }}.rpm"
       - name: Portable archive
         run: |
           V="${GITHUB_REF_NAME#v}"; [ -z "$V" ] && V="dev"
