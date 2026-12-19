@@ -169,8 +169,8 @@ async fn main() {
         }
         Command::Nodes {
             limit,
-            country,
-            protocol,
+            ref country,
+            ref protocol,
         } => {
             let net = effective_network(&cli);
             let reg = registry(net, cli.json);
