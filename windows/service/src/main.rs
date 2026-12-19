@@ -208,7 +208,7 @@ mod service {
         };
 
         if let Err(e) = status_handle.set_service_status(ServiceStatus {
-            process_id: std::process::id(),
+            process_id: Some(std::process::id()),
             service_type: ServiceType::OWN_PROCESS,
             current_state: ServiceState::Running,
             controls_accepted: ServiceControlAccept::STOP,
@@ -244,7 +244,7 @@ mod service {
 
     fn set_stopped(status_handle: &windows_service::service_control_handler::ServiceStatusHandle) {
         let _ = status_handle.set_service_status(ServiceStatus {
-            process_id: std::process::id(),
+            process_id: Some(std::process::id()),
             service_type: ServiceType::OWN_PROCESS,
             current_state: ServiceState::Stopped,
             controls_accepted: ServiceControlAccept::empty(),
