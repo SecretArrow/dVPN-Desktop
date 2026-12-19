@@ -19,4 +19,11 @@ hex = { workspace = true }
 rand = { workspace = true }
 chrono = { workspace = true }
 tracing = { workspace = true }
-ed25519-dalek = { workspace = true }
+libc = { workspace = true }
+# Used to parse existing X.509 material (CA reload, certificate_info).
+# "verify" enables signature verification used by tests to prove issued
+# certificates chain to the CA.
+x509-parser = { version = "0.16", features = ["verify"] }
+
+[dev-dependencies]
+tempfile = { workspace = true }

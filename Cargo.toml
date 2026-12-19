@@ -12,6 +12,7 @@ members = [
     "linux/daemon",
     "linux/cli",
     "windows/service",
+    "windows/common",
     "windows/desktop",
 ]
 # Windows-only crates are excluded from the Linux default build set; they are

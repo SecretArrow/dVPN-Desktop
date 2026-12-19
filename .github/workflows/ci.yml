@@ -22,7 +22,8 @@ jobs:
         # deny correctness/suspicious lints; style lints reported but non-blocking
         run: cargo clippy -p dvpn-shared -p dvpn-sentinel -p dvpn-solana -p dvpn-daemon -p dvpnctl --all-targets -- -D clippy::correctness -D clippy::suspicious
       - name: Tests
-        run: cargo test --workspace
+        # default members = Linux crates (windows crates are stubs/Tauri; checked on windows runners)
+        run: cargo test
       - name: Build release binaries
         run: cargo build --release -p dvpn-daemon -p dvpnctl
       - name: Upload binaries
@@ -55,9 +56,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Check Windows crates
-        run: cargo check -p dvpn-winsvc -p dvpn-desktop --all-targets
+        run: cargo check -p dvpn-winsvc -p dvpn-wincommon -p dvpn-desktop --all-targets
       - name: Build Windows binaries
-        run: cargo build --release -p dvpn-winsvc -p dvpn-desktop
+        run: cargo build --release -p dvpn-winsvc -p dvpn-wincommon -p dvpn-desktop
       - name: Upload binaries
         uses: actions/upload-artifact@v4
         with:

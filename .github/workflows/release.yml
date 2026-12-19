@@ -42,8 +42,8 @@ jobs:
           sed -e "s/\${VERSION}/${VERSION}/g" -e "s/\${ARCH}/${ARCH}/g" \
             packaging/nfpm.yaml > nfpm.generated.yaml
           nfpm --version
-          nfpm package -f nfpm.generated.yaml -t deb -p "dist/dvpn_${VERSION}_linux_${{ matrix.triple }}.deb"
-          nfpm package -f nfpm.generated.yaml -t rpm -p "dist/dvpn_${VERSION}_linux_${{ matrix.triple }}.rpm"
+          nfpm package -f nfpm.generated.yaml -p deb -t "dist/dvpn_${VERSION}_linux_${{ matrix.triple }}.deb"
+          nfpm package -f nfpm.generated.yaml -p rpm -t "dist/dvpn_${VERSION}_linux_${{ matrix.triple }}.rpm"
       - name: Portable archive
         run: |
           V="${GITHUB_REF_NAME#v}"; [ -z "$V" ] && V="dev"
@@ -77,7 +77,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build release binaries
-        run: cargo build --release -p dvpn-winsvc -p dvpn-desktop
+        run: cargo build --release -p dvpn-winsvc -p dvpn-wincommon -p dvpn-desktop
       - name: Portable archive
         shell: pwsh
         run: |

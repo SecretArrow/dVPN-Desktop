@@ -12,4 +12,7 @@ thiserror = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
+
+# Tests only (resolv.conf write/restore cycle against a tempdir).
+[dev-dependencies]
 tempfile = { workspace = true }
