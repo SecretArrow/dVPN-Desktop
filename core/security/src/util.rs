@@ -112,15 +112,13 @@ pub(crate) fn write_private_file_atomic(path: &Path, bytes: &[u8]) -> Result<(),
         options.create(true).write(true).truncate(true);
         #[cfg(unix)]
         options.mode(0o600);
-        let mut f = options
-            .open(&tmp)
-            .map_err(|e| {
-                DvpnError::new(
-                    ErrorKind::Internal,
-                    format!("cannot create {}: {e}", tmp.display()),
-                )
-                .retryable(true)
-            })?;
+        let mut f = options.open(&tmp).map_err(|e| {
+            DvpnError::new(
+                ErrorKind::Internal,
+                format!("cannot create {}: {e}", tmp.display()),
+            )
+            .retryable(true)
+        })?;
         f.write_all(bytes)?;
         f.sync_all()?;
     }
@@ -132,6 +130,13 @@ pub(crate) fn write_private_file_atomic(path: &Path, bytes: &[u8]) -> Result<(),
         )
         .retryable(true)
     })?;
+    // fsync the parent directory so the rename itself is durable across a
+    // power loss (the temp file was already fsynced above).
+    if let Some(parent) = path.parent() {
+        if let Ok(dir) = fs::File::open(parent) {
+            let _ = dir.sync_all();
+        }
+    }
     Ok(())
 }
 

@@ -1,6 +1,8 @@
 //! Engine state types shared between the handle and the worker.
 
-use dvpn_shared::{CoreState, DvpnConfig, NetworkEnv, NodeEntry, OperationalState, SessionInfo, VpnState};
+use dvpn_shared::{
+    CoreState, DvpnConfig, NetworkEnv, NodeEntry, OperationalState, SessionInfo, VpnState,
+};
 use std::path::PathBuf;
 
 /// Where persistent engine state lives.

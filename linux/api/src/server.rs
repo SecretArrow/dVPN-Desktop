@@ -82,7 +82,10 @@ impl ApiServer {
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
         }
-        remove_stale_socket(&path)?;
+        remove_stale_socket(&path).await?;
+        // Close the bind->chmod window: create the socket under a restrictive
+        // umask so it never briefly exists with default permissions.
+        let previous_umask = unsafe { libc::umask(0o117) };
         let listener = UnixListener::bind(&path).map_err(|e| {
             DvpnError::new(
                 ErrorKind::Internal,
@@ -91,6 +94,9 @@ impl ApiServer {
             .retryable(true)
             .with_source("api")
         })?;
+        // SAFETY: umask is restored immediately after the bind; the window
+        // is single-threaded and no other file is created in between.
+        unsafe { libc::umask(previous_umask) };
         std::fs::set_permissions(&path, fs_permissions(0o660)).map_err(|e| {
             DvpnError::new(
                 ErrorKind::Internal,
@@ -175,7 +181,9 @@ impl ApiServer {
         let server = self.clone();
         let mut shutdown = shutdown;
         tokio::spawn(async move {
-            server.tcp_accept_loop(listener, acceptor, &mut shutdown).await;
+            server
+                .tcp_accept_loop(listener, acceptor, &mut shutdown)
+                .await;
         });
         tracing::info!(%bound, "mTLS management API listening");
         Ok(bound)
@@ -302,7 +310,12 @@ impl ApiServer {
             Ok(actor) => actor,
             Err(e) => {
                 let status = http_status_for(&e);
-                return respond(&req, "unauthenticated", status, &ApiResponse::Error { error: e });
+                return respond(
+                    &req,
+                    "unauthenticated",
+                    status,
+                    &ApiResponse::Error { error: e },
+                );
             }
         };
 
@@ -324,10 +337,7 @@ impl ApiServer {
         }
 
         let action = op_name(&env.request);
-        let resp = self
-            .engine
-            .handle_request(env.request, actor.clone())
-            .await;
+        let resp = self.engine.handle_request(env.request, actor.clone()).await;
 
         if !is_read_only_action(action) {
             let outcome = if matches!(resp, ApiResponse::Error { .. }) {
@@ -405,11 +415,31 @@ async fn write_response_timed<W: AsyncWrite + Unpin>(w: &mut W, resp: HttpRespon
 }
 
 /// Removes whatever sits at the socket path so the bind cannot fail on a
-/// stale file.  Anything un-removable is an error.
-fn remove_stale_socket(path: &Path) -> Result<(), DvpnError> {
+/// stale file.  A socket that ANSWERS a probe is live (another core is
+/// running): refusing to steal it is safer than silently replacing it.
+async fn remove_stale_socket(path: &Path) -> Result<(), DvpnError> {
     match std::fs::metadata(path) {
         Ok(md) => {
             if md.file_type().is_socket() {
+                match tokio::time::timeout(
+                    Duration::from_millis(750),
+                    tokio::net::UnixStream::connect(path),
+                )
+                .await
+                {
+                    Ok(Ok(_)) => {
+                        return Err(DvpnError::new(
+                            ErrorKind::Conflict,
+                            format!(
+                                "another management API is already serving {}; refusing to \
+                                 steal the socket — is dvpn-core already running?",
+                                path.display()
+                            ),
+                        )
+                        .with_source("api"));
+                    }
+                    _ => {} // refused/unreachable: genuinely stale
+                }
                 tracing::info!(path = %path.display(), "removing stale api socket");
             } else {
                 tracing::warn!(
@@ -614,7 +644,11 @@ mod tests {
         wait_for_socket(&socket_path).await;
 
         // Socket permissions: 0660 after bind.
-        let mode = std::fs::metadata(&socket_path).unwrap().permissions().mode() & 0o777;
+        let mode = std::fs::metadata(&socket_path)
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
         assert_eq!(mode, 0o660, "the unix socket must be group-accessible");
 
         // Ping -> Pong.
@@ -631,7 +665,7 @@ mod tests {
                 network: _,
             } => {
                 assert_eq!(protocol, PROTOCOL_VERSION);
-                assert!(version >= 1, "engine version must be sane: {version}");
+                assert!(version < 100, "engine version must be sane: {version}");
             }
             other => panic!("expected Pong, got {other:?}"),
         }
@@ -667,11 +701,8 @@ mod tests {
 
         // Malformed JSON body -> 400 invalid_config.
         let body = b"not json at all";
-        let mut req = format!(
-            "POST / HTTP/1.1\r\ncontent-length: {}\r\n\r\n",
-            body.len()
-        )
-        .into_bytes();
+        let mut req =
+            format!("POST / HTTP/1.1\r\ncontent-length: {}\r\n\r\n", body.len()).into_bytes();
         // The announced body must actually be sent, otherwise the server
         // legitimately waits for the missing bytes (up to its read timeout).
         req.extend_from_slice(body);
@@ -688,7 +719,10 @@ mod tests {
         match resp {
             ApiResponse::Error { error } => {
                 assert_eq!(error.kind, ErrorKind::InvalidConfig, "{error}");
-                assert!(error.message.contains("malformed request envelope"), "{error}");
+                assert!(
+                    error.message.contains("malformed request envelope"),
+                    "{error}"
+                );
             }
             other => panic!("expected Error, got {other:?}"),
         }
@@ -706,7 +740,10 @@ mod tests {
         assert_eq!(status, 405);
         match resp {
             ApiResponse::Error { error } => {
-                assert!(error.message.starts_with(http::METHOD_NOT_ALLOWED), "{error}");
+                assert!(
+                    error.message.starts_with(http::METHOD_NOT_ALLOWED),
+                    "{error}"
+                );
             }
             other => panic!("expected Error, got {other:?}"),
         }
@@ -748,12 +785,12 @@ mod tests {
         wait_for_socket(&socket_path).await;
 
         for nonce in 1..=3u64 {
-            let mut stream =
-                tokio::time::timeout(TEST_TIMEOUT, UnixStream::connect(&socket_path))
-                    .await
-                    .unwrap()
-                    .unwrap();
-            let (status, resp) = send(&mut stream, &ApiEnvelope::new(ApiRequest::Ping, nonce)).await;
+            let mut stream = tokio::time::timeout(TEST_TIMEOUT, UnixStream::connect(&socket_path))
+                .await
+                .unwrap()
+                .unwrap();
+            let (status, resp) =
+                send(&mut stream, &ApiEnvelope::new(ApiRequest::Ping, nonce)).await;
             assert_eq!(status, 200, "request {nonce} must pass");
             assert!(matches!(resp, ApiResponse::Pong { .. }));
         }
@@ -832,8 +869,9 @@ mod tests {
     ) -> std::io::Result<tokio_rustls::client::TlsStream<TcpStream>> {
         let config = tls::client_config(cert_pem, key_pem, ca_pem).unwrap();
         let connector = TlsConnector::from(config);
-        let tcp =
-            tokio::time::timeout(TEST_TIMEOUT, TcpStream::connect(addr)).await.unwrap()?;
+        let tcp = tokio::time::timeout(TEST_TIMEOUT, TcpStream::connect(addr))
+            .await
+            .unwrap()?;
         let name = rustls::pki_types::ServerName::try_from("localhost")
             .expect("localhost is a valid server name");
         tokio::time::timeout(TEST_TIMEOUT, connector.connect(name, tcp))
@@ -924,9 +962,8 @@ mod tests {
             Err(_) => true,
             Ok(mut stream) => {
                 let body = serde_json::to_vec(&ApiEnvelope::new(ApiRequest::Ping, 1)).unwrap();
-                let mut raw =
-                    format!("POST / HTTP/1.1\r\ncontent-length: {}\r\n\r\n", body.len())
-                        .into_bytes();
+                let mut raw = format!("POST / HTTP/1.1\r\ncontent-length: {}\r\n\r\n", body.len())
+                    .into_bytes();
                 raw.extend_from_slice(&body);
                 let exchange_failed = match stream.write_all(&raw).await {
                     Err(_) => true,

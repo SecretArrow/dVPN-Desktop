@@ -125,9 +125,8 @@ async fn run_core(config: PathBuf) -> i32 {
             return 61;
         }
     };
-    let audit = dvpn_security::AuditLog::new(
-        std::path::Path::new(DEFAULT_STATE_DIR).join("audit.log"),
-    );
+    let audit =
+        dvpn_security::AuditLog::new(std::path::Path::new(DEFAULT_STATE_DIR).join("audit.log"));
 
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
     let sig_tx = shutdown_tx.clone();

@@ -45,11 +45,26 @@ fn color_class(state: &str) -> Option<ColorClass> {
         "OK" | "TRUE" | "YES" | "CONNECTED" | "CORE_READY" | "HEALTHY" | "VALID" => {
             Some(ColorClass::Green)
         }
-        "CONNECTING" | "CONNECTED_VERIFYING" | "CORE_STARTING" | "CORE_DEGRADED"
-        | "CORE_DEGRAED" | "RECONNECTING" | "DISCONNECTING" | "WARN" | "WARNING"
+        "CONNECTING"
+        | "CONNECTED_VERIFYING"
+        | "CORE_STARTING"
+        | "CORE_DEGRADED"
+        | "CORE_DEGRAED"
+        | "RECONNECTING"
+        | "DISCONNECTING"
+        | "WARN"
+        | "WARNING"
         | "PENDING_APPROVAL" => Some(ColorClass::Amber),
-        "FAILED" | "FALSE" | "NO" | "REVOKED" | "ERROR" | "ERR" | "CRITICAL"
-        | "CORE_OFFLINE" | "SESSION_EXPIRED" | "AUTHENTICATION_FAILED" => Some(ColorClass::Red),
+        "FAILED"
+        | "FALSE"
+        | "NO"
+        | "REVOKED"
+        | "ERROR"
+        | "ERR"
+        | "CRITICAL"
+        | "CORE_OFFLINE"
+        | "SESSION_EXPIRED"
+        | "AUTHENTICATION_FAILED" => Some(ColorClass::Red),
         _ => {
             if s.ends_with("_FAILED") || s.ends_with("_UNAVAILABLE") {
                 Some(ColorClass::Red)
@@ -312,8 +327,14 @@ mod tests {
         assert_eq!(truncate_mid("short", 8, 8), "short");
         assert_eq!(truncate_mid("1234567812345678", 8, 8), "1234567812345678");
         // one char over the threshold: first 8 + … + last 8
-        assert_eq!(truncate_mid("12345678abcdefghij", 8, 8), "12345678…cdefghij");
-        assert_eq!(truncate_mid("ABCDEFGHIJKLMNOPQR", 8, 8), "ABCDEFGH…KLMNOPQR");
+        assert_eq!(
+            truncate_mid("12345678abcdefghij", 8, 8),
+            "12345678…cdefghij"
+        );
+        assert_eq!(
+            truncate_mid("ABCDEFGHIJKLMNOPQR", 8, 8),
+            "ABCDEFGH…KLMNOPQR"
+        );
     }
 
     #[test]
@@ -332,7 +353,11 @@ mod tests {
     fn table_aligns_columns() {
         let table = fmt_table(vec![
             vec!["NODE".into(), "LIVE".into(), "PRICE/GB".into()],
-            vec!["some-long-address-1234".into(), "yes".into(), "1.500000000".into()],
+            vec![
+                "some-long-address-1234".into(),
+                "yes".into(),
+                "1.500000000".into(),
+            ],
             vec!["ab".into(), "no".into(), "0.010000000".into()],
         ]);
         let lines: Vec<&str> = table.lines().collect();
@@ -344,8 +369,14 @@ mod tests {
         // every column starts at the same offset in every line
         assert_eq!(col_pos(lines[0], "LIVE"), col_pos(lines[1], "yes"));
         assert_eq!(col_pos(lines[0], "LIVE"), col_pos(lines[2], "no"));
-        assert_eq!(col_pos(lines[0], "PRICE/GB"), col_pos(lines[1], "1.500000000"));
-        assert_eq!(col_pos(lines[0], "PRICE/GB"), col_pos(lines[2], "0.010000000"));
+        assert_eq!(
+            col_pos(lines[0], "PRICE/GB"),
+            col_pos(lines[1], "1.500000000")
+        );
+        assert_eq!(
+            col_pos(lines[0], "PRICE/GB"),
+            col_pos(lines[2], "0.010000000")
+        );
         // no trailing whitespace
         assert!(lines.iter().all(|l| l.trim_end().len() == l.len()));
     }

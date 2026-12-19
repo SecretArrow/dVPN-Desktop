@@ -111,7 +111,10 @@ impl VpnDaemon for FakeVpn {
             let stored = st.sessions.get(&id).cloned();
             drop(st);
             stored.ok_or_else(|| {
-                DvpnError::new(ErrorKind::Conflict, format!("fake daemon: unknown session {id}"))
+                DvpnError::new(
+                    ErrorKind::Conflict,
+                    format!("fake daemon: unknown session {id}"),
+                )
             })
         })
     }
@@ -241,16 +244,19 @@ impl TunnelSource for FakeTunnel {
         let iface = iface.to_string();
         Box::pin(async move {
             let guard = this.0.lock();
-            guard.get(&iface).cloned().unwrap_or(dvpn_net::TunnelStatus {
-                exists: false,
-                interface: iface.clone(),
-                transport: "unknown".into(),
-                endpoint: None,
-                latest_handshake_unix: None,
-                rx_bytes: 0,
-                tx_bytes: 0,
-                allowed_ips: Vec::new(),
-            })
+            guard
+                .get(&iface)
+                .cloned()
+                .unwrap_or(dvpn_net::TunnelStatus {
+                    exists: false,
+                    interface: iface.clone(),
+                    transport: "unknown".into(),
+                    endpoint: None,
+                    latest_handshake_unix: None,
+                    rx_bytes: 0,
+                    tx_bytes: 0,
+                    allowed_ips: Vec::new(),
+                })
         })
     }
 }

@@ -187,7 +187,10 @@ mod tests {
         cycle(&config).await;
         std::env::remove_var("ProgramData");
         let published = status::read(&status::path_in(&config));
-        assert!(published.is_some(), "cycle must publish service-status.json");
+        assert!(
+            published.is_some(),
+            "cycle must publish service-status.json"
+        );
         assert!(!published.unwrap().core_reachable);
     }
 }

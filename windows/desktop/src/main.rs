@@ -14,7 +14,10 @@ fn main() {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
     let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
-    tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting dvpn desktop app");
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        "starting dvpn desktop app"
+    );
 
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![

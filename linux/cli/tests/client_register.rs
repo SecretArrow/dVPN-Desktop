@@ -56,7 +56,10 @@ fn register_creates_private_cert_key_and_registry_entry() {
     assert!(out.stdout.contains(&fp), "stdout must show the fingerprint");
     assert!(out.stdout.contains("device id:"));
     assert!(out.stdout.contains("win-laptop-01"));
-    assert!(out.stdout.contains("Settings"), "must print usage instructions");
+    assert!(
+        out.stdout.contains("Settings"),
+        "must print usage instructions"
+    );
     assert!(out.stdout.contains("certificate:"));
     assert!(out.stdout.contains("private key:"));
 }

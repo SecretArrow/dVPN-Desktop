@@ -176,8 +176,7 @@ impl CoreClient {
             )
             .with_source("wincommon")
         })?;
-        let mut stream = match timeout(CONNECT_TIMEOUT, connector.connect(server_name, tcp)).await
-        {
+        let mut stream = match timeout(CONNECT_TIMEOUT, connector.connect(server_name, tcp)).await {
             Err(_) => {
                 return Err(offline(
                     "timed out during the TLS handshake with the Linux core",
@@ -257,7 +256,10 @@ impl CoreClient {
 
     /// Tears down the current session (`Disconnect`).
     pub async fn disconnect(&self) -> Result<DisconnectOutcome, DvpnError> {
-        match self.request(ApiRequest::Disconnect { reason: None }).await? {
+        match self
+            .request(ApiRequest::Disconnect { reason: None })
+            .await?
+        {
             ApiResponse::Disconnected {
                 kill_switch_released,
                 dns_reverted,
@@ -367,17 +369,18 @@ impl CoreClient {
 
     /// Transaction history (`ListTransactions`).
     pub async fn list_transactions(&self, limit: u32) -> Result<Vec<TransactionInfo>, DvpnError> {
-        match self
-            .request(ApiRequest::ListTransactions { limit })
-            .await?
-        {
+        match self.request(ApiRequest::ListTransactions { limit }).await? {
             ApiResponse::Transactions { transactions: txs } => Ok(txs),
             other => Err(unexpected("list_transactions", other)),
         }
     }
 
     /// Switches network environment (`SetNetwork`); requires `confirm`.
-    pub async fn set_network(&self, network: NetworkEnv, confirm: bool) -> Result<NetworkEnv, DvpnError> {
+    pub async fn set_network(
+        &self,
+        network: NetworkEnv,
+        confirm: bool,
+    ) -> Result<NetworkEnv, DvpnError> {
         match self
             .request(ApiRequest::SetNetwork { network, confirm })
             .await?
@@ -429,12 +432,10 @@ impl CoreClient {
 fn resolve(host: &str, port: u16) -> Result<SocketAddr, DvpnError> {
     let mut candidates = (host, port)
         .to_socket_addrs()
-        .map_err(|e| {
-            offline(format!("cannot resolve core address {host}:{port}: {e}"))
-        })?;
-    candidates.next().ok_or_else(|| {
-        offline(format!("core address {host}:{port} resolved to no address"))
-    })
+        .map_err(|e| offline(format!("cannot resolve core address {host}:{port}: {e}")))?;
+    candidates
+        .next()
+        .ok_or_else(|| offline(format!("core address {host}:{port} resolved to no address")))
 }
 
 /// TLS server name: the host as given (canonicalized when it is an IP).
@@ -463,9 +464,7 @@ fn build_http_request(host: &str, body: &[u8]) -> Vec<u8> {
 ///
 /// The body is delimited by `Content-Length` when present, otherwise by
 /// connection close (we always send `Connection: close`).
-async fn read_http_response<S: AsyncRead + Unpin>(
-    stream: &mut S,
-) -> Result<Vec<u8>, DvpnError> {
+async fn read_http_response<S: AsyncRead + Unpin>(stream: &mut S) -> Result<Vec<u8>, DvpnError> {
     let mut raw: Vec<u8> = Vec::with_capacity(2048);
     let mut buf = [0u8; 8192];
 
@@ -606,12 +605,9 @@ fn parse_response(raw: &[u8]) -> Result<ApiResponse, DvpnError> {
         let snippet: String = snippet.chars().take(200).collect();
         let mut err = status_error(status);
         if !snippet.is_empty() {
-            err = DvpnError::new(
-                err.kind,
-                format!("{} — body: {snippet}", err.message),
-            )
-            .retryable(err.retryable)
-            .with_source("wincommon");
+            err = DvpnError::new(err.kind, format!("{} — body: {snippet}", err.message))
+                .retryable(err.retryable)
+                .with_source("wincommon");
         }
         return Err(err);
     }
@@ -626,9 +622,7 @@ fn parse_status_line(line: &str) -> Result<u16, DvpnError> {
     let version = parts.next().unwrap_or_default();
     let code = parts.next().unwrap_or_default();
     if !version.starts_with("HTTP/") {
-        return Err(internal(format!(
-            "malformed HTTP status line: {line:?}"
-        )));
+        return Err(internal(format!("malformed HTTP status line: {line:?}")));
     }
     code.parse::<u16>().map_err(|_| {
         internal(format!(
@@ -646,9 +640,12 @@ fn status_error(status: u16) -> DvpnError {
         502..=504 => (ErrorKind::CoreOffline, true),
         _ => (ErrorKind::Internal, false),
     };
-    DvpnError::new(kind, format!("Linux core responded with HTTP status {status}"))
-        .retryable(retryable)
-        .with_source("wincommon")
+    DvpnError::new(
+        kind,
+        format!("Linux core responded with HTTP status {status}"),
+    )
+    .retryable(retryable)
+    .with_source("wincommon")
 }
 
 /// Error for a response variant that does not match the request.
@@ -661,7 +658,9 @@ fn unexpected(op: &str, resp: ApiResponse) -> DvpnError {
                 .map(str::to_string)
         })
         .unwrap_or_else(|| "unknown".to_string());
-    internal(format!("unexpected response variant {got:?} for request {op}"))
+    internal(format!(
+        "unexpected response variant {got:?} for request {op}"
+    ))
 }
 
 fn offline(message: impl Into<String>) -> DvpnError {
@@ -751,11 +750,7 @@ mod tests {
     async fn spawn_fake_core(
         m: &Material,
         script: Vec<Vec<u8>>,
-    ) -> (
-        u16,
-        Arc<Mutex<Vec<Vec<u8>>>>,
-        tokio::task::JoinHandle<()>,
-    ) {
+    ) -> (u16, Arc<Mutex<Vec<Vec<u8>>>>, tokio::task::JoinHandle<()>) {
         let localhost: SocketAddr = ("localhost", 0).to_socket_addrs().unwrap().next().unwrap();
         let listener = TcpListener::bind(localhost).await.unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -787,8 +782,9 @@ mod tests {
                     }
                 };
                 if header_end != usize::MAX {
-                    let length =
-                        parse_content_length(&raw[..header_end]).unwrap().unwrap_or(0) as usize;
+                    let length = parse_content_length(&raw[..header_end])
+                        .unwrap()
+                        .unwrap_or(0) as usize;
                     while raw.len() < header_end + length {
                         match tls.read(&mut buf).await {
                             Ok(0) => break,
@@ -828,8 +824,7 @@ mod tests {
 
     #[test]
     fn envelope_body_carries_op_name_and_nonce() {
-        let body =
-            serde_json::to_vec(&ApiEnvelope::new(ApiRequest::GetStatus, 424_242)).unwrap();
+        let body = serde_json::to_vec(&ApiEnvelope::new(ApiRequest::GetStatus, 424_242)).unwrap();
         let text = String::from_utf8_lossy(&body);
         assert!(text.contains("\"op\":\"get_status\""));
         assert!(text.contains("\"nonce\":424242"));
@@ -1003,7 +998,10 @@ mod tests {
         let first = nonce_of(&requests.lock().unwrap()[0]);
         client.ping().await.unwrap();
         let second = nonce_of(&requests.lock().unwrap()[1]);
-        assert!(first < second, "nonce must strictly increase: {first} !< {second}");
+        assert!(
+            first < second,
+            "nonce must strictly increase: {first} !< {second}"
+        );
     }
 
     fn nonce_of(raw: &[u8]) -> u64 {
@@ -1064,8 +1062,8 @@ mod tests {
         drop(listener);
 
         let m = material();
-        let client = CoreClient::new("127.0.0.1", port, &m.device_cert, &m.device_key, &m.ca_pem)
-            .unwrap();
+        let client =
+            CoreClient::new("127.0.0.1", port, &m.device_cert, &m.device_key, &m.ca_pem).unwrap();
         let err = client.ping().await.unwrap_err();
         assert_eq!(err.kind, ErrorKind::CoreOffline, "{err}");
         assert!(err.retryable, "transport failures must be retryable");
@@ -1074,8 +1072,14 @@ mod tests {
     #[tokio::test]
     async fn new_rejects_invalid_host() {
         let m = material();
-        let err = CoreClient::new("not a host!!", 7443, &m.device_cert, &m.device_key, &m.ca_pem)
-            .unwrap_err();
+        let err = CoreClient::new(
+            "not a host!!",
+            7443,
+            &m.device_cert,
+            &m.device_key,
+            &m.ca_pem,
+        )
+        .unwrap_err();
         assert_eq!(err.kind, ErrorKind::InvalidConfig, "{err}");
     }
 }

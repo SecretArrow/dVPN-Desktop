@@ -21,8 +21,6 @@ contents:
     dst: /lib/systemd/system/dvpn-core.service
   - src: packaging/systemd/dvpn-monitor.service
     dst: /lib/systemd/system/dvpn-monitor.service
-  - src: packaging/systemd/dvpn-api.service
-    dst: /lib/systemd/system/dvpn-api.service
   - src: packaging/config/config.toml
     dst: /etc/dvpn/config.toml
     type: config

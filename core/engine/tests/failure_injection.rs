@@ -340,7 +340,10 @@ impl TunnelSource for FakeTunnel {
         let iface = iface.to_string();
         Box::pin(async move {
             let inner = this.0.lock();
-            let ready = inner.fresh_from.map(|t| Instant::now() >= t).unwrap_or(true);
+            let ready = inner
+                .fresh_from
+                .map(|t| Instant::now() >= t)
+                .unwrap_or(true);
             let mut ts = inner
                 .entries
                 .get(&iface)
@@ -447,7 +450,13 @@ fn parts_with(
 }
 
 fn fake_parts(vpn: FakeVpn, chain: FakeChain, tunnel: FakeTunnel) -> (Parts, FactoryCtl) {
-    parts_with(vpn, chain, tunnel, Duration::from_millis(300), Duration::from_millis(100))
+    parts_with(
+        vpn,
+        chain,
+        tunnel,
+        Duration::from_millis(300),
+        Duration::from_millis(100),
+    )
 }
 
 fn test_cfg() -> dvpn_shared::DvpnConfig {
@@ -458,10 +467,7 @@ fn test_cfg() -> dvpn_shared::DvpnConfig {
     cfg
 }
 
-async fn spawn_engine_cfg(
-    cfg: dvpn_shared::DvpnConfig,
-    parts: Parts,
-) -> (EngineHandle, TempDir) {
+async fn spawn_engine_cfg(cfg: dvpn_shared::DvpnConfig, parts: Parts) -> (EngineHandle, TempDir) {
     let dir = TempDir::new().unwrap();
     let handle = EngineHandle::spawn_with_parts(
         cfg,
@@ -594,7 +600,10 @@ async fn sentinel_offline_then_recovers() {
     poll_vpn(&handle, VpnState::Failed, Duration::from_secs(3)).await;
     let snap = snapshot(&handle).await;
     assert_eq!(snap.vpn_state, VpnState::Failed);
-    assert_eq!(snap.operational_state, OperationalState::SentinelUnavailable);
+    assert_eq!(
+        snap.operational_state,
+        OperationalState::SentinelUnavailable
+    );
     assert_eq!(snap.error_code.as_deref(), Some("SENTINEL_UNAVAILABLE"));
     // The failed dial must NOT be cached: this connect re-dialed.
     assert_eq!(ctl.calls(), baseline + 1);
@@ -651,7 +660,10 @@ async fn sentinel_probe_failure_evicts_client() {
     let c1 = ctl.calls();
     tokio::time::sleep(Duration::from_millis(1300)).await;
     let c2 = ctl.calls();
-    assert!(c2 > c1, "evicted handle must force factory re-dials: {c1} -> {c2}");
+    assert!(
+        c2 > c1,
+        "evicted handle must force factory re-dials: {c1} -> {c2}"
+    );
     assert!(c2 > baseline, "re-dials happened after the probe failure");
 
     // NOTE: a strict "the next Connect dials" count is not asserted because
@@ -784,7 +796,10 @@ async fn watch_daemon_unreachable_ends_session() {
     poll_vpn(&handle, VpnState::Failed, Duration::from_secs(5)).await;
     let snap = snapshot(&handle).await;
     assert_eq!(snap.error_code.as_deref(), Some("SESSION_ENDED"));
-    assert_eq!(snap.operational_state, OperationalState::SentinelUnavailable);
+    assert_eq!(
+        snap.operational_state,
+        OperationalState::SentinelUnavailable
+    );
 
     let report = match req(&handle, ApiRequest::GetDiagnostics).await {
         ApiResponse::Diagnostics(report) => report,
@@ -877,7 +892,11 @@ async fn connect_conflict_during_connecting() {
 
     let first = tokio::spawn({
         let handle = handle.clone();
-        async move { handle.handle_request(connect_request(Some("nodeA")), Actor::local()).await }
+        async move {
+            handle
+                .handle_request(connect_request(Some("nodeA")), Actor::local())
+                .await
+        }
     });
 
     // Observe CONNECTED_VERIFYING through the lock-free state snapshot (the
@@ -899,7 +918,11 @@ async fn connect_conflict_during_connecting() {
     // CONNECTED_VERIFYING.
     let second = tokio::spawn({
         let handle = handle.clone();
-        async move { handle.handle_request(connect_request(Some("nodeA")), Actor::local()).await }
+        async move {
+            handle
+                .handle_request(connect_request(Some("nodeA")), Actor::local())
+                .await
+        }
     });
 
     // NOTE (actual engine behavior, single-writer design): the worker
@@ -927,7 +950,10 @@ async fn connect_conflict_during_connecting() {
         "the queued second connect ran its own attempt"
     );
     poll_vpn(&handle, VpnState::Failed, Duration::from_secs(3)).await;
-    assert_eq!(snapshot(&handle).await.error_code.as_deref(), Some("TUNNEL_FAILED"));
+    assert_eq!(
+        snapshot(&handle).await.error_code.as_deref(),
+        Some("TUNNEL_FAILED")
+    );
 
     // ---- Phase 2: reachable conflict.  Verification is slow but succeeds
     // after ~700ms, so a second connect submitted during the verification
@@ -947,7 +973,11 @@ async fn connect_conflict_during_connecting() {
 
     let first2 = tokio::spawn({
         let handle = handle2.clone();
-        async move { handle.handle_request(connect_request(Some("nodeA")), Actor::local()).await }
+        async move {
+            handle
+                .handle_request(connect_request(Some("nodeA")), Actor::local())
+                .await
+        }
     });
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
@@ -963,7 +993,11 @@ async fn connect_conflict_during_connecting() {
     }
     let second2 = tokio::spawn({
         let handle = handle2.clone();
-        async move { handle.handle_request(connect_request(Some("nodeA")), Actor::local()).await }
+        async move {
+            handle
+                .handle_request(connect_request(Some("nodeA")), Actor::local())
+                .await
+        }
     });
 
     match first2.await.unwrap() {
@@ -1025,7 +1059,10 @@ async fn error_codes_are_stable() {
         other => panic!("expected TunnelFailed, got {other:?}"),
     }
     poll_vpn(&handle, VpnState::Failed, Duration::from_secs(3)).await;
-    assert_eq!(snapshot(&handle).await.error_code.as_deref(), Some("TUNNEL_FAILED"));
+    assert_eq!(
+        snapshot(&handle).await.error_code.as_deref(),
+        Some("TUNNEL_FAILED")
+    );
 
     // (b) Sentinel daemon offline → SENTINEL_UNAVAILABLE.
     let vpn = FakeVpn::default();
@@ -1062,7 +1099,10 @@ async fn error_codes_are_stable() {
     poll_vpn(&handle, VpnState::Connected, Duration::from_secs(3)).await;
     vpn.mark_ended("fake-1", "EndedStatusExpired");
     poll_vpn(&handle, VpnState::Failed, Duration::from_secs(5)).await;
-    assert_eq!(snapshot(&handle).await.error_code.as_deref(), Some("SESSION_ENDED"));
+    assert_eq!(
+        snapshot(&handle).await.error_code.as_deref(),
+        Some("SESSION_ENDED")
+    );
 }
 
 // 10. Honest disconnect reporting: when the daemon does NOT release its
@@ -1115,7 +1155,11 @@ async fn concurrent_requests_all_answered() {
     let futures: Vec<_> = (0..20)
         .map(|_| {
             let handle = handle.clone();
-            Box::pin(async move { handle.handle_request(ApiRequest::Ping, Actor::local()).await })
+            Box::pin(async move {
+                handle
+                    .handle_request(ApiRequest::Ping, Actor::local())
+                    .await
+            })
         })
         .collect();
     let responses = join_all(futures).await;
@@ -1141,7 +1185,10 @@ async fn api_metrics_counters() {
     let (handle, _dir) = spawn_engine(parts).await;
 
     let m0 = metrics(&handle).await;
-    assert!(m0.api_requests_total >= 1, "the snapshot counts its own request");
+    assert!(
+        m0.api_requests_total >= 1,
+        "the snapshot counts its own request"
+    );
 
     for _ in 0..10 {
         match req(&handle, ApiRequest::Ping).await {

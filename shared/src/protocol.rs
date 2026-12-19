@@ -449,9 +449,7 @@ mod tests {
             ApiResponse::Reconnected {
                 session: SessionInfo::default(),
             },
-            ApiResponse::Connection {
-                connection: None,
-            },
+            ApiResponse::Connection { connection: None },
             ApiResponse::Connection {
                 connection: Some(ConnectionView::default()),
             },

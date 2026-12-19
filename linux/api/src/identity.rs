@@ -187,7 +187,11 @@ mod tests {
         let key_path = Path::new(&cfg.api.tls_key);
         assert!(cert_path.is_file());
         assert!(key_path.is_file());
-        assert_eq!(mode_of(cert_path), 0o600, "server key material stays private");
+        assert_eq!(
+            mode_of(cert_path),
+            0o600,
+            "server key material stays private"
+        );
         assert_eq!(mode_of(key_path), 0o600);
 
         // CA is created in the tls directory next to the server cert.
@@ -217,7 +221,8 @@ mod tests {
         assert!(cert2.contains("BEGIN CERTIFICATE"));
         assert_ne!(cert, cert2, "a fresh certificate must be issued");
         assert!(
-            pem_has_certificate(&cert2) && pem_has_private_key(&fs::read_to_string(&cfg.api.tls_key).unwrap())
+            pem_has_certificate(&cert2)
+                && pem_has_private_key(&fs::read_to_string(&cfg.api.tls_key).unwrap())
         );
     }
 

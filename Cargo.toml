@@ -5,7 +5,6 @@ members = [
     "core/sentinel",
     "core/solana",
     "core/security",
-    "core/monitor",
     "core/engine",
     "linux/net",
     "linux/api",
@@ -23,7 +22,6 @@ default-members = [
     "core/sentinel",
     "core/solana",
     "core/security",
-    "core/monitor",
     "core/engine",
     "linux/net",
     "linux/api",
@@ -32,18 +30,16 @@ default-members = [
 ]
 
 [workspace.package]
-version = "1.0.0"
+version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/SecretArrow/dVPN-Desktop"
-authors = ["SecretArrow"]
 
 [workspace.dependencies]
 dvpn-shared = { path = "shared" }
 dvpn-sentinel = { path = "core/sentinel" }
 dvpn-solana = { path = "core/solana" }
 dvpn-security = { path = "core/security" }
-dvpn-monitor = { path = "core/monitor" }
 dvpn-engine = { path = "core/engine" }
 dvpn-net = { path = "linux/net" }
 dvpn-api = { path = "linux/api" }
@@ -53,11 +49,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "0.8"
 thiserror = "2"
-anyhow = "1"
 clap = { version = "4", features = ["derive", "string"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
-axum = { version = "0.7", features = ["json"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "tls12", "std"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 rustls-pemfile = "2"
@@ -68,24 +62,19 @@ tonic-build = "0.12"
 protox = "0.7"
 ed25519-dalek = { version = "2", features = ["rand_core", "pkcs8"] }
 rand = "0.8"
-rand_core = { version = "0.6", features = ["getrandom"] }
 sha2 = "0.10"
-blake3 = "1"
 borsh = "1"
 bs58 = "0.5"
 base64 = "0.22"
 hex = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 chrono = { version = "0.4", features = ["serde"] }
-uuid = { version = "1", features = ["v4"] }
 libc = "0.2"
 tempfile = "3"
 futures = "0.3"
 async-trait = "0.1"
-async-channel = "2"
 arc-swap = "1"
 parking_lot = "0.12"
-dirs = "5"
 humantime-serde = "1"
 
 [profile.release]

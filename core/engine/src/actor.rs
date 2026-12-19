@@ -17,7 +17,11 @@ pub struct Actor {
 
 impl Actor {
     pub fn local() -> Self {
-        Self { id: "local".into(), fingerprint: String::new(), is_local: true }
+        Self {
+            id: "local".into(),
+            fingerprint: String::new(),
+            is_local: true,
+        }
     }
 
     pub fn device(device_id: &str, fingerprint: &str) -> Self {

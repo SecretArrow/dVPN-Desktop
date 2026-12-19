@@ -105,7 +105,10 @@ pub async fn run_cmd_ignore_missing(argv: &[&str]) -> Result<bool> {
             }
         }
         Err(ExecError::Spawn(io)) if io.kind() == std::io::ErrorKind::NotFound => {
-            tracing::debug!(command = argv.join(" "), "binary missing; treating target as absent");
+            tracing::debug!(
+                command = argv.join(" "),
+                "binary missing; treating target as absent"
+            );
             Ok(false)
         }
         Err(e) => Err(to_dvpn_error(argv, e)),
@@ -167,7 +170,11 @@ async fn spawn_capture(
     argv: &[&str],
     stdin_data: Option<&str>,
 ) -> std::result::Result<CmdOutcome, ExecError> {
-    tracing::debug!(command = argv.join(" "), with_stdin = stdin_data.is_some(), "exec");
+    tracing::debug!(
+        command = argv.join(" "),
+        with_stdin = stdin_data.is_some(),
+        "exec"
+    );
 
     let mut command = Command::new(argv[0]);
     command

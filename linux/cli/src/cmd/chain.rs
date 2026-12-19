@@ -3,7 +3,9 @@
 
 use crate::api::Ctl;
 use crate::cmd::{kv, to_json, unexpected, Output};
-use crate::fmt::{fmt_base_units, fmt_ms, fmt_table, fmt_ts, mark, opt_dash, or_dash, truncate_mid};
+use crate::fmt::{
+    fmt_base_units, fmt_ms, fmt_table, fmt_ts, mark, opt_dash, or_dash, truncate_mid,
+};
 use dvpn_shared::protocol::{RpcStatusInfo, WalletStatusInfo};
 use dvpn_shared::types::BalanceInfo;
 use dvpn_shared::{ApiRequest, ApiResponse, DvpnError, ErrorKind, NetworkEnv};
@@ -22,7 +24,11 @@ pub async fn wallet(ctl: &Ctl) -> Result<Output, DvpnError> {
 
 fn render_wallet(w: &WalletStatusInfo) -> String {
     let mut out = String::new();
-    kv(&mut out, "initialized:", if w.initialized { "yes" } else { "no" });
+    kv(
+        &mut out,
+        "initialized:",
+        if w.initialized { "yes" } else { "no" },
+    );
     kv(&mut out, "owner:", opt_dash(&w.owner_address));
     kv(&mut out, "locked:", if w.locked { "yes" } else { "no" });
     kv(&mut out, "token account:", opt_dash(&w.token_account));
@@ -57,7 +63,10 @@ fn render_balance(b: &BalanceInfo) -> String {
     let dvpn = if b.dvpn_decimals == 9 {
         fmt_base_units(b.dvpn_base_units)
     } else {
-        format!("{} base units ({} decimals)", b.dvpn_base_units, b.dvpn_decimals)
+        format!(
+            "{} base units ({} decimals)",
+            b.dvpn_base_units, b.dvpn_decimals
+        )
     };
     kv(&mut out, "DVPN:", dvpn);
     out
@@ -141,7 +150,11 @@ pub async fn network_get(ctl: &Ctl) -> Result<Output, DvpnError> {
 ///
 /// Without `--confirm` the CLI refuses locally (exit 71) with the same
 /// warning the server would answer: switching wipes cached nodes/sessions.
-pub async fn network_set(ctl: &Ctl, network: NetworkEnv, confirm: bool) -> Result<Output, DvpnError> {
+pub async fn network_set(
+    ctl: &Ctl,
+    network: NetworkEnv,
+    confirm: bool,
+) -> Result<Output, DvpnError> {
     if !confirm {
         return Err(DvpnError::new(
             ErrorKind::Conflict,

@@ -88,9 +88,12 @@ pub async fn read_request<R: AsyncRead + Unpin>(
     tokio::time::timeout(READ_TIMEOUT, read_request_inner(r, max_body))
         .await
         .map_err(|_| {
-            DvpnError::new(ErrorKind::Internal, "timed out reading management API request")
-                .retryable(true)
-                .with_source("api")
+            DvpnError::new(
+                ErrorKind::Internal,
+                "timed out reading management API request",
+            )
+            .retryable(true)
+            .with_source("api")
         })?
 }
 
@@ -313,13 +316,18 @@ mod tests {
     }
 
     fn post_fixture(body: &str) -> Vec<u8> {
-        format!("POST / HTTP/1.1\r\nhost: api\r\ncontent-length: {}\r\n\r\n{body}", body.len())
-            .into_bytes()
+        format!(
+            "POST / HTTP/1.1\r\nhost: api\r\ncontent-length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .into_bytes()
     }
 
     #[tokio::test]
     async fn parses_post_with_headers_and_body() {
-        let req = parse(&post_fixture("{\"op\":\"ping\"}"), 1024).await.unwrap();
+        let req = parse(&post_fixture("{\"op\":\"ping\"}"), 1024)
+            .await
+            .unwrap();
         assert_eq!(req.method, "POST");
         assert_eq!(req.path, "/");
         assert_eq!(req.header("HOST"), Some("api"));
@@ -334,8 +342,11 @@ mod tests {
         // One fixture where the body bytes follow the header block without
         // any extra read: the parser must take them from the buffer.
         let body = "0123456789";
-        let mut fixture =
-            format!("POST /api HTTP/1.1\r\ncontent-length: {}\r\n\r\n", body.len()).into_bytes();
+        let mut fixture = format!(
+            "POST /api HTTP/1.1\r\ncontent-length: {}\r\n\r\n",
+            body.len()
+        )
+        .into_bytes();
         fixture.extend_from_slice(body.as_bytes());
         let req = parse(&fixture, 1024).await.unwrap();
         assert_eq!(req.path, "/api");
@@ -405,24 +416,24 @@ mod tests {
         let (mut client, mut server) = tokio::io::duplex(4096);
         let fixture = post_fixture("{\"op\":\"ping\"}");
         client.write_all(&fixture).await.unwrap();
-        let req = tokio::time::timeout(
-            Duration::from_secs(5),
-            read_request(&mut server, 1024),
-        )
-        .await
-        .expect("read should not time out")
-        .unwrap();
+        let req = tokio::time::timeout(Duration::from_secs(5), read_request(&mut server, 1024))
+            .await
+            .expect("read should not time out")
+            .unwrap();
         assert_eq!(req.body, b"{\"op\":\"ping\"}".to_vec());
     }
 
-        #[tokio::test]
+    #[tokio::test]
     async fn write_response_framing() {
         let mut sink: Vec<u8> = Vec::new();
         let resp = HttpResponse::new(200, b"{\"op\":\"pong\"}".to_vec());
         write_response(&mut sink, resp).await.unwrap();
         let text = String::from_utf8(sink).unwrap();
         assert!(text.starts_with("HTTP/1.1 200 OK\r\n"), "{text}");
-        assert!(text.contains("content-type: application/json\r\n"), "{text}");
+        assert!(
+            text.contains("content-type: application/json\r\n"),
+            "{text}"
+        );
         assert!(text.contains("connection: close\r\n"), "{text}");
         assert!(text.contains("content-length: 13\r\n"), "{text}");
         assert!(text.ends_with("{\"op\":\"pong\"}"), "{text}");
@@ -436,13 +447,20 @@ mod tests {
 
     #[tokio::test]
     async fn write_response_reason_phrases() {
-        for (status, phrase) in [(405, "Method Not Allowed"), (413, "Payload Too Large"), (429, "Too Many Requests")] {
+        for (status, phrase) in [
+            (405, "Method Not Allowed"),
+            (413, "Payload Too Large"),
+            (429, "Too Many Requests"),
+        ] {
             let mut sink: Vec<u8> = Vec::new();
             write_response(&mut sink, HttpResponse::new(status, Vec::new()))
                 .await
                 .unwrap();
             let text = String::from_utf8(sink).unwrap();
-            assert!(text.contains(&format!("HTTP/1.1 {status} {phrase}")), "{text}");
+            assert!(
+                text.contains(&format!("HTTP/1.1 {status} {phrase}")),
+                "{text}"
+            );
         }
     }
 }

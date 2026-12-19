@@ -49,11 +49,10 @@ impl VpnDaemon for QuietVpn {
 
     fn get_session(&self, _id: &str) -> BoxFut<SessionInfo> {
         Box::pin(async move {
-            Err(DvpnError::new(
-                ErrorKind::Conflict,
-                "the quiet test daemon has no sessions",
+            Err(
+                DvpnError::new(ErrorKind::Conflict, "the quiet test daemon has no sessions")
+                    .with_source("testkit"),
             )
-            .with_source("testkit"))
         })
     }
 
@@ -85,11 +84,10 @@ impl ChainSource for QuietChain {
 
     fn get_node(&self, _address: &str) -> BoxFut<NodeEntry> {
         Box::pin(async move {
-            Err(DvpnError::new(
-                ErrorKind::NodeUnavailable,
-                "the quiet chain has no nodes",
+            Err(
+                DvpnError::new(ErrorKind::NodeUnavailable, "the quiet chain has no nodes")
+                    .with_source("testkit"),
             )
-            .with_source("testkit"))
         })
     }
 
@@ -108,11 +106,10 @@ impl ChainSource for QuietChain {
 
     fn wallet_balances(&self, _owner: &str) -> BoxFut<BalanceInfo> {
         Box::pin(async move {
-            Err(DvpnError::new(
-                ErrorKind::InvalidConfig,
-                "the quiet chain has no wallet",
+            Err(
+                DvpnError::new(ErrorKind::InvalidConfig, "the quiet chain has no wallet")
+                    .with_source("testkit"),
             )
-            .with_source("testkit"))
         })
     }
 
@@ -134,13 +131,9 @@ impl ChainSource for QuietChain {
 pub fn quiet_parts() -> Parts {
     Parts {
         vpn_factory: Arc::new(|| {
-            Box::pin(async move {
-                Ok(Box::new(QuietVpn) as Box<dyn VpnDaemon>)
-            })
+            Box::pin(async move { Ok(Box::new(QuietVpn) as Box<dyn VpnDaemon>) })
         }),
-        chain_factory: Arc::new(|_cfg| {
-            Ok(Box::new(QuietChain) as Box<dyn ChainSource>)
-        }),
+        chain_factory: Arc::new(|_cfg| Ok(Box::new(QuietChain) as Box<dyn ChainSource>)),
         tunnel: Arc::new(crate::parts::RealTunnel),
         verify_timeout: std::time::Duration::from_millis(200),
         watch_interval: std::time::Duration::from_millis(200),

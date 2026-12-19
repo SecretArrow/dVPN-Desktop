@@ -1053,15 +1053,15 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
 name = "dvpn-api"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "dvpn-engine",
  "dvpn-security",
  "dvpn-shared",
  "hex",
+ "libc",
  "parking_lot",
- "rand 0.8.8",
  "rustls",
  "rustls-pemfile",
  "serde",
@@ -1076,7 +1076,7 @@ dependencies = [
 
 [[package]]
 name = "dvpn-daemon"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "dvpn-api",
@@ -1094,7 +1094,7 @@ dependencies = [
 
 [[package]]
 name = "dvpn-desktop"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "dvpn-shared",
  "dvpn-wincommon",
@@ -1110,7 +1110,7 @@ dependencies = [
 
 [[package]]
 name = "dvpn-engine"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "arc-swap",
  "chrono",
@@ -1131,22 +1131,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "dvpn-monitor"
-version = "1.0.0"
-dependencies = [
- "chrono",
- "dvpn-shared",
- "parking_lot",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "dvpn-net"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "dvpn-shared",
  "serde",
@@ -1159,7 +1145,7 @@ dependencies = [
 
 [[package]]
 name = "dvpn-security"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "dvpn-shared",
@@ -1181,7 +1167,7 @@ dependencies = [
 
 [[package]]
 name = "dvpn-sentinel"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "dvpn-shared",
  "futures",
@@ -1200,22 +1186,17 @@ dependencies = [
 
 [[package]]
 name = "dvpn-shared"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
- "base64 0.22.1",
  "chrono",
- "hex",
- "humantime-serde",
  "serde",
  "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.21",
  "toml 0.8.23",
 ]
 
 [[package]]
 name = "dvpn-solana"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -1237,7 +1218,7 @@ dependencies = [
 
 [[package]]
 name = "dvpn-wincommon"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "dvpn-security",
@@ -1257,7 +1238,7 @@ dependencies = [
 
 [[package]]
 name = "dvpn-winsvc"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "dvpn-security",
@@ -1273,7 +1254,7 @@ dependencies = [
 
 [[package]]
 name = "dvpnctl"
-version = "1.0.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "clap",
@@ -1967,22 +1948,6 @@ name = "httpdate"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "62d75c6c4b2ce8385bdbe2bd2355b3df6a50f75d42b18d460d05c6e094c025b3"
-
-[[package]]
-name = "humantime"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15cdd26707701c53297e2fa6afb323d55fbc1d0810c3aec078ae3ef0424c3c15"
-
-[[package]]
-name = "humantime-serde"
-version = "1.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57a3db5ea5923d99402c94e9feb261dc5ee9b4efa158b0315f788cf549cc200c"
-dependencies = [
- "humantime",
- "serde",
-]
 
 [[package]]
 name = "hybrid-array"

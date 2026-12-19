@@ -24,12 +24,28 @@ pub struct ApiUnixClient {
 impl ApiUnixClient {
     /// Connect to `socket_path` (e.g. `/run/dvpn/api.sock`).
     pub fn new(socket_path: impl Into<String>) -> Self {
-        // Random start so concurrent CLI invocations never collide on
-        // nonces; strictly increasing within this process.
-        let start = rand::random::<u64>() | 1;
+        // Time-based base: every CLI invocation is a NEW process and the
+        // server requires strictly-increasing nonces per actor ("local" for
+        // all unix-socket clients).  A random base collides with the
+        // previous invocation ~50% of the time; wall-clock milliseconds
+        // increase across processes by construction.  Same-millisecond
+        // collisions are resolved by the bounded replay retry in
+        // [`Self::request`].
+        let base = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(1)
+            .max(1);
+        Self::with_base(socket_path, base)
+    }
+
+    /// Test seam: force the nonce base (simulates same-millisecond
+    /// processes).
+    #[doc(hidden)]
+    pub fn with_base(socket_path: impl Into<String>, base: u64) -> Self {
         Self {
             socket: PathBuf::from(socket_path.into()),
-            nonce: AtomicU64::new(start),
+            nonce: AtomicU64::new(base),
         }
     }
 
@@ -45,7 +61,42 @@ impl ApiUnixClient {
 
     /// Send one request.  Non-200 responses are returned as the `Err`
     /// value of the error envelope the server sent.
+    ///
+    /// One bounded retry when the server rejects the nonce as a replay: a
+    /// concurrent CLI invocation created in the same millisecond can
+    /// submit an equal nonce; jumping the base forward past it always
+    /// succeeds.
     pub async fn request(&self, request: ApiRequest) -> Result<ApiResponse, DvpnError> {
+        let mut attempt = 0u8;
+        loop {
+            attempt += 1;
+            match self.request_once(request.clone()).await {
+                Ok(resp) => return Ok(resp),
+                Err(e) if attempt < 2 && e.kind == ErrorKind::ReplayDetected => {
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(1);
+                    let mut cur = self.nonce.load(Ordering::Relaxed);
+                    while cur < now + 1 {
+                        match self.nonce.compare_exchange(
+                            cur,
+                            now + 1,
+                            Ordering::Relaxed,
+                            Ordering::Relaxed,
+                        ) {
+                            Ok(_) => break,
+                            Err(actual) => cur = actual,
+                        }
+                    }
+                    continue;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    async fn request_once(&self, request: ApiRequest) -> Result<ApiResponse, DvpnError> {
         let nonce = self.nonce.fetch_add(1, Ordering::Relaxed);
         let envelope = ApiEnvelope::new(request, nonce);
         let body = serde_json::to_vec(&envelope)?;
@@ -74,12 +125,9 @@ impl ApiUnixClient {
         let response = tokio::time::timeout(RESPONSE_TIMEOUT, write_and_read)
             .await
             .map_err(|_| {
-                DvpnError::new(
-                    ErrorKind::CoreOffline,
-                    "management API response timed out",
-                )
-                .retryable(true)
-                .with_source("api-client")
+                DvpnError::new(ErrorKind::CoreOffline, "management API response timed out")
+                    .retryable(true)
+                    .with_source("api-client")
             })?
             .map_err(|e| core_offline(format!("connection error: {e}")))?;
 
@@ -100,13 +148,16 @@ fn core_offline(why: impl Into<String>) -> DvpnError {
 
 /// Parse `HTTP/1.1 <status> ...\r\n<headers>\r\n\r\n<json body>`.
 fn parse_response(raw: &[u8]) -> Result<ApiResponse, DvpnError> {
-    let split = raw.windows(4).position(|w| w == b"\r\n\r\n").ok_or_else(|| {
-        DvpnError::new(
-            ErrorKind::Internal,
-            "malformed management API response (no header block)",
-        )
-        .with_source("api-client")
-    })?;
+    let split = raw
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .ok_or_else(|| {
+            DvpnError::new(
+                ErrorKind::Internal,
+                "malformed management API response (no header block)",
+            )
+            .with_source("api-client")
+        })?;
     let head = String::from_utf8_lossy(&raw[..split]);
     let status: u16 = head
         .split_whitespace()
@@ -137,13 +188,13 @@ fn parse_response(raw: &[u8]) -> Result<ApiResponse, DvpnError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::FileTypeExt;
     use crate::auth::Gatekeeper;
     use crate::server::ApiServer;
     use dvpn_engine::{EngineHandle, EnginePaths};
     use dvpn_security::{AuditLog, DeviceRegistry};
     use dvpn_shared::protocol::{PaymentMode, PROTOCOL_VERSION};
     use dvpn_shared::{CoreState, ErrorKind};
+    use std::os::unix::fs::FileTypeExt;
     use std::sync::Arc;
     use tempfile::TempDir;
     use tokio::sync::watch;
@@ -218,6 +269,55 @@ mod tests {
             .expect_err("the quiet chain has no nodes");
         assert_eq!(err.kind, ErrorKind::NodeUnavailable, "{err}");
 
+        shutdown.send(true).unwrap();
+    }
+
+    #[tokio::test]
+    async fn two_client_processes_recover_from_nonce_collision() {
+        // Two ApiUnixClient instances with the SAME forced base simulate two
+        // dvpnctl processes created within the same millisecond: the second
+        // one's first nonce is rejected as a replay and the bounded retry
+        // must recover.
+        let dir = TempDir::new().unwrap();
+        let mut cfg = dvpn_shared::DvpnConfig::default();
+        cfg.api.unix_socket = dir.path().join("api.sock").display().to_string();
+        let engine = EngineHandle::spawn_with_parts(
+            cfg.clone(),
+            EnginePaths {
+                state_dir: dir.path().join("state"),
+                config_path: dir.path().join("config.toml"),
+            },
+            dvpn_engine::testkit::quiet_parts(),
+        )
+        .unwrap();
+        let registry = DeviceRegistry::load_or_init(&dir.path().join("devices.json")).unwrap();
+        let audit = AuditLog::new(dir.path().join("audit.jsonl"));
+        let gate = Arc::new(Gatekeeper::new(registry, audit, 120));
+        let server = ApiServer::new(engine, cfg, gate, None);
+        let (shutdown, mut shutdown_rx) = watch::channel(false);
+        let srv = server.clone();
+        tokio::spawn(async move {
+            let _ = srv.start_unix(&mut shutdown_rx).await;
+        });
+        let socket_path = dir.path().join("api.sock");
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+        while tokio::time::Instant::now() < deadline {
+            if let Ok(md) = std::fs::metadata(&socket_path) {
+                if md.file_type().is_socket() {
+                    break;
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+
+        let first = ApiUnixClient::with_base(socket_path.display().to_string(), 1_000_000);
+        assert!(matches!(first.ping().await, Ok(ApiResponse::Pong { .. })));
+
+        let second = ApiUnixClient::with_base(socket_path.display().to_string(), 1_000_000);
+        match second.ping().await {
+            Ok(ApiResponse::Pong { .. }) => {}
+            other => panic!("second client must recover via the replay retry: {other:?}"),
+        }
         shutdown.send(true).unwrap();
     }
 

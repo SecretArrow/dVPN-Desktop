@@ -8,12 +8,10 @@
 
 use std::sync::Arc;
 
+use crate::parts::BoxFut;
 use dvpn_sentinel::{DaemonEndpoint, SentinelClient, StartParams, StopOutcome};
 use dvpn_shared::types::{ChannelInfo, SessionInfo, TicketInfo};
 use dvpn_shared::{DvpnConfig, DvpnError};
-use futures::future::BoxFuture;
-
-use crate::parts::BoxFut;
 
 use dvpn_sentinel::DaemonVersionInfo;
 
@@ -88,7 +86,10 @@ impl VpnDaemon for SentinelClient {
 pub fn vpn_factory(cfg: &DvpnConfig) -> Result<crate::parts::VpnFactory, DvpnError> {
     // Validate the endpoint shape eagerly so config errors surface at
     // startup rather than on the first session attempt.
-    DaemonEndpoint::new(cfg.sentinel.state_root.clone(), cfg.sentinel.instance.clone())?;
+    DaemonEndpoint::new(
+        cfg.sentinel.state_root.clone(),
+        cfg.sentinel.instance.clone(),
+    )?;
 
     let state_root = cfg.sentinel.state_root.clone();
     let instance = cfg.sentinel.instance.clone();

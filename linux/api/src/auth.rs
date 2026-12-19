@@ -244,7 +244,10 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let gate = gatekeeper(dir.path(), 100);
         let err = gate
-            .validate_envelope(&Actor::local(), &envelope(PROTOCOL_VERSION + 1, 1, now_ms()))
+            .validate_envelope(
+                &Actor::local(),
+                &envelope(PROTOCOL_VERSION + 1, 1, now_ms()),
+            )
             .unwrap_err();
         assert_eq!(err.kind, ErrorKind::Conflict, "{err}");
         assert!(err.message.contains("protocol version mismatch"), "{err}");
@@ -344,7 +347,10 @@ mod tests {
             .registry
             .register(&issued, "windows", "TESTHOST")
             .unwrap();
-        assert_eq!(gate.resolve_device(&issued.fingerprint).unwrap(), device.device_id);
+        assert_eq!(
+            gate.resolve_device(&issued.fingerprint).unwrap(),
+            device.device_id
+        );
 
         gate.registry.revoke(&device.device_id).unwrap();
         let err = gate.resolve_device(&issued.fingerprint).unwrap_err();
@@ -361,7 +367,11 @@ mod tests {
         gate.audit_request(&actor, "ping", "ok").await;
         gate.audit_request(&actor, "get_status", "ok").await;
         gate.audit_request(&actor, "list_nodes", "ok").await;
-        assert_eq!(gate.audit.count().await.unwrap(), 0, "read-only actions are not audited");
+        assert_eq!(
+            gate.audit.count().await.unwrap(),
+            0,
+            "read-only actions are not audited"
+        );
 
         gate.audit_request(&actor, "connect", "ok").await;
         gate.audit_request(&actor, "set_config", "error").await;

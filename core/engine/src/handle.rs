@@ -30,7 +30,11 @@ pub enum EngineEvent {
     /// The active session ended (expired/errored/stopped).
     SessionEnded { id: String, reason: String },
     /// One component health probe result.
-    ComponentProbe { name: String, healthy: bool, detail: String },
+    ComponentProbe {
+        name: String,
+        healthy: bool,
+        detail: String,
+    },
     /// A recovery timer fired: attempt to reconnect to `node`.
     RecoveryTick { node: Option<String> },
 }
@@ -91,7 +95,12 @@ impl EngineHandle {
             event_tx,
         ));
         tokio::spawn(crate::worker::run(ctx, rx, event_rx));
-        Ok(Self { tx, shared, devices, audit })
+        Ok(Self {
+            tx,
+            shared,
+            devices,
+            audit,
+        })
     }
 
     /// Dispatch a management-protocol request (single entry point).
@@ -99,7 +108,11 @@ impl EngineHandle {
         let (reply_tx, reply_rx) = oneshot::channel();
         if self
             .tx
-            .send(EngineCmd::Request { req, actor, reply: reply_tx })
+            .send(EngineCmd::Request {
+                req,
+                actor,
+                reply: reply_tx,
+            })
             .await
             .is_err()
         {

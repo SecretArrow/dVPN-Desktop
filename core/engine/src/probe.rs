@@ -58,16 +58,17 @@ fn spawn_chain_probe(ctx: &Arc<Ctx>) {
     let ctx = ctx.clone();
     tokio::spawn(async move {
         let chain = ctx.chain.read().clone();
-        let h = chain.health().await.unwrap_or_else(|e| {
-            dvpn_shared::protocol::RpcStatusInfo {
+        let h = chain
+            .health()
+            .await
+            .unwrap_or_else(|e| dvpn_shared::protocol::RpcStatusInfo {
                 network: ctx.cfg.read().network,
                 endpoint: "unavailable".into(),
                 healthy: false,
                 slot: None,
                 latency_ms: None,
                 version: Some(e.message),
-            }
-        });
+            });
         let detail = format!(
             "rpc {} (slot {:?}, {:?} ms)",
             h.endpoint, h.slot, h.latency_ms
@@ -88,11 +89,14 @@ fn spawn_tunnel_probe(ctx: &Arc<Ctx>) {
     tokio::spawn(async move {
         let ts = ctx.tunnel.status(&iface).await;
         let now = chrono::Utc::now().timestamp();
-        let verdict =
-            dvpn_net::verify::evaluate(&ts, now, crate::ctx::HANDSHAKE_MAX_AGE_SECS);
+        let verdict = dvpn_net::verify::evaluate(&ts, now, crate::ctx::HANDSHAKE_MAX_AGE_SECS);
         // Prefer interface counters, fall back to the daemon-reported
         // usage when the interface is not observable.
-        let rx = if ts.rx_bytes > 0 { ts.rx_bytes } else { rx_hint };
+        let rx = if ts.rx_bytes > 0 {
+            ts.rx_bytes
+        } else {
+            rx_hint
+        };
         ctx.metrics.set_traffic(rx, ts.tx_bytes);
         ctx.send_probe("tunnel", verdict.verified, verdict.detail);
     });

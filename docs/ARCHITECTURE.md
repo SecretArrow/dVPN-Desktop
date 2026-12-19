@@ -11,13 +11,13 @@ one Windows desktop management application. No other clients exist.
 │  dvpnctl (CLI) ──unix sock──► dvpn-api ◄── systemd (supervision)   │
 │  Windows app (mTLS/TLS1.3) ─► dvpn-api                             │
 │                                │                                   │
-│                          dvpn-engine  (state machine, orchestrator)│
-│                        ┌─────────┼──────────┬────────────┐         │
-│                  dvpn-sentinel  dvpn-solana dvpn-security dvpn-monitor
-│                        │             │            │           │    │
-│      official sentinel-dvpnd   Solana RPC   CA/certs    health/    │
-│      (Go, systemd unit          (devnet/    device      recovery   │
-│       sentinel-dvpnd@c0,         mainnet)    registry    loops     │
+│                          dvpn-engine  (state machine, orchestrator,│
+│                        ┌─────────┼──────────────┐ monitoring,      │
+│                  dvpn-sentinel  dvpn-solana  dvpn-security recovery)│
+│                        │             │            │                 │
+│      official sentinel-dvpnd   Solana RPC   CA/certs device         │
+│      (Go, systemd unit          (devnet/    registry audit          │
+│       sentinel-dvpnd@c0,         mainnet)                            │
 │       gRPC UDS: /var/lib/sentinel-dvpn/c0/daemon.sock)             │
 │                        │                                           │
 │                     dvpn-net (nftables/ip rules/DNS/split-tunnel)  │
@@ -42,12 +42,13 @@ one Windows desktop management application. No other clients exist.
   firewall consistency checks + safe rollback of OUR OWN rules only.
 * **dvpn-security (Rust)** — private CA, device certificates, mTLS config,
   audit trail, permission checks.
-* **dvpn-monitor (Rust)** — deterministic, single-flight, bounded recovery.
 * **dvpn-engine (Rust)** — the only component allowed to change state;
-  everyone else reports/observes. Exposes `EngineHandle` to the API.
-* **dvpn-api (Rust)** — axum; UNIX socket (local, root/dvpn group) + TLS 1.3
-  mTLS TCP endpoint for Windows; envelope auth, replay protection, rate
-  limiting, audit logging. See `shared/src/protocol.rs`.
+  everyone else reports/observes. Exposes `EngineHandle` to the API. Owns
+  monitoring probes and the deterministic, single-flight, bounded recovery.
+* **dvpn-api (Rust)** — hand-rolled minimal HTTP/1.1 (the API is a single
+  POST endpoint; no framework); UNIX socket (local, root-only by default)
+  + TLS 1.3 mTLS TCP endpoint for Windows; envelope auth, replay
+  protection, rate limiting, audit logging. See `shared/src/protocol.rs`.
 * **dvpnctl (Rust CLI)** — every Linux feature; talks to the API only
   (never side-channel networking logic).
 * **Windows desktop (Tauri 2)** — management GUI + tray; Windows service
@@ -75,13 +76,15 @@ sessions; no direct/bypass connections are ever attempted.
 ## 4. Linux services
 
 `dvpn-core.service` (main, Type=notify, this repo) supervises everything
-Rust-side. The official daemon runs as upstream unit
-`sentinel-dvpnd@c0.service` (installed by `dvpnctl install`), ordered
-`After=network-online.target`, wanted by dvpn-core. Additional helper
-units exist only where an independent failure/restart domain is justified:
-`dvpn-monitor.service` (watchdog+recovery), `dvpn-api.service` (mTLS
-endpoint). No duplicate tunnels: engine is the single state owner; stale
-`dvpn-c0` + stale nft tables are cleaned idempotently at start.
+Rust-side. The official daemon runs as the upstream unit
+`sentinel-dvpnd@c0.service` (installed by the official Sentinel
+installer/CLI), ordered `After=network-online.target`, wanted by dvpn-core.
+One helper unit exists where an independent failure/restart domain is
+justified: `dvpn-monitor.service` (watchdog polling the management socket).
+No duplicate engines: `dvpn-core api` is an alias of `run`, not a separate
+unit. No duplicate tunnels: the engine is the single state owner; a stale
+`dvpn-c0` interface belongs to the daemon (its unit restarts clean it) and
+a stale `dvpn_mgmt` nft table is removed idempotently at engine start.
 
 ## 5. Security model
 
@@ -91,8 +94,10 @@ endpoint). No duplicate tunnels: engine is the single state owner; stale
   window (`PROTOCOL_VERSION` gates schema).
 * Rate limiting per device; audit log (JSONL, append-only) for every
   privileged operation.
-* Least privilege: only `dvpn-core` runs as root and drops to `dvpn` user
-  for the API; wallet keys 0600 root; no secrets in logs (redaction).
+* Least privilege: `dvpn-core` runs as root (network control requires it)
+  and the management socket is root-only by default (0660 root:root);
+  operators can `chgrp dvpn` the socket to grant group access. Wallet keys
+  0600 root; no secrets in logs.
 * Kill-switch: official daemon ruleset + our leak-protection rules;
   management CIDRs + RPC endpoints are always exempted so recovery and
   chain access never wedge the host; rollback restores previous state.

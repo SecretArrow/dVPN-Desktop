@@ -73,9 +73,7 @@ pub async fn cmd_save_settings(settings: WinSettings) -> Result<SavedAck, String
 /// Tests the GIVEN settings (used by the settings page before saving):
 /// builds a client, pings, then fetches the status snapshot.
 #[tauri::command(rename_all = "snake_case")]
-pub async fn cmd_test_connection(
-    settings: WinSettings,
-) -> Result<TestConnectionResult, String> {
+pub async fn cmd_test_connection(settings: WinSettings) -> Result<TestConnectionResult, String> {
     let outcome = async {
         let client = settings.build_client()?;
         client.ping().await?;
@@ -104,7 +102,11 @@ pub async fn cmd_test_connection(
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn cmd_get_status() -> Result<StatusSnapshot, String> {
-    client().map_err(err_string)?.get_status().await.map_err(err_string)
+    client()
+        .map_err(err_string)?
+        .get_status()
+        .await
+        .map_err(err_string)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -140,7 +142,11 @@ pub async fn cmd_disconnect() -> Result<DisconnectAck, String> {
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn cmd_reconnect() -> Result<SessionInfo, String> {
-    client().map_err(err_string)?.reconnect().await.map_err(err_string)
+    client()
+        .map_err(err_string)?
+        .reconnect()
+        .await
+        .map_err(err_string)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -179,17 +185,29 @@ pub async fn cmd_inspect_node(
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn cmd_list_sessions() -> Result<Vec<SessionInfo>, String> {
-    client().map_err(err_string)?.list_sessions().await.map_err(err_string)
+    client()
+        .map_err(err_string)?
+        .list_sessions()
+        .await
+        .map_err(err_string)
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn cmd_wallet_status() -> Result<WalletStatusInfo, String> {
-    client().map_err(err_string)?.wallet_status().await.map_err(err_string)
+    client()
+        .map_err(err_string)?
+        .wallet_status()
+        .await
+        .map_err(err_string)
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn cmd_balances() -> Result<BalanceInfo, String> {
-    client().map_err(err_string)?.balances().await.map_err(err_string)
+    client()
+        .map_err(err_string)?
+        .balances()
+        .await
+        .map_err(err_string)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -203,13 +221,17 @@ pub async fn cmd_list_transactions(limit: u32) -> Result<Vec<TransactionInfo>, S
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn cmd_rpc_status() -> Result<RpcStatusInfo, String> {
-    client().map_err(err_string)?.rpc_status().await.map_err(err_string)
+    client()
+        .map_err(err_string)?
+        .rpc_status()
+        .await
+        .map_err(err_string)
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn cmd_set_network(network: String, confirm: bool) -> Result<NetworkAck, String> {
-    let env: NetworkEnv = serde_json::from_value(serde_json::Value::String(network))
-        .map_err(|_| {
+    let env: NetworkEnv =
+        serde_json::from_value(serde_json::Value::String(network)).map_err(|_| {
             err_string(
                 DvpnError::new(
                     ErrorKind::InvalidConfig,
@@ -230,7 +252,11 @@ pub async fn cmd_set_network(network: String, confirm: bool) -> Result<NetworkAc
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn cmd_list_devices() -> Result<Vec<DeviceInfo>, String> {
-    client().map_err(err_string)?.list_devices().await.map_err(err_string)
+    client()
+        .map_err(err_string)?
+        .list_devices()
+        .await
+        .map_err(err_string)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -244,7 +270,11 @@ pub async fn cmd_revoke_device(device_id: String) -> Result<String, String> {
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn cmd_get_config() -> Result<ConfigAck, String> {
-    let view = client().map_err(err_string)?.get_config().await.map_err(err_string)?;
+    let view = client()
+        .map_err(err_string)?
+        .get_config()
+        .await
+        .map_err(err_string)?;
     Ok(ConfigAck { toml: view.toml })
 }
 

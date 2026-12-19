@@ -58,7 +58,13 @@ fn core_of(ctx: &Arc<Ctx>) -> CoreState {
 
 /// Mark the VPN side failed while keeping the core health state.
 fn vpn_failed(ctx: &Arc<Ctx>, message: &str, code: &str, operational: OperationalState) {
-    ctx.set_state(core_of(ctx), VpnState::Failed, operational, message, Some(code));
+    ctx.set_state(
+        core_of(ctx),
+        VpnState::Failed,
+        operational,
+        message,
+        Some(code),
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -107,13 +113,22 @@ async fn connect_inner(
 
     // 2. Pick the node.
     ctx.set_vpn(
-        if via_recovery { VpnState::Reconnecting } else { VpnState::Connecting },
+        if via_recovery {
+            VpnState::Reconnecting
+        } else {
+            VpnState::Connecting
+        },
         "selecting exit node",
     );
     let node_entry = match select_node(ctx, node).await {
         Ok(n) => n,
         Err(e) => {
-            vpn_failed(ctx, &e.message, "NODE_UNAVAILABLE", operational_for(&e.kind));
+            vpn_failed(
+                ctx,
+                &e.message,
+                "NODE_UNAVAILABLE",
+                operational_for(&e.kind),
+            );
             return Err(e);
         }
     };
@@ -122,7 +137,12 @@ async fn connect_inner(
     let vpn = match ctx.ensure_vpn().await {
         Ok(v) => v,
         Err(e) => {
-            vpn_failed(ctx, &e.message, "SENTINEL_UNAVAILABLE", operational_for(&e.kind));
+            vpn_failed(
+                ctx,
+                &e.message,
+                "SENTINEL_UNAVAILABLE",
+                operational_for(&e.kind),
+            );
             return Err(e);
         }
     };
@@ -138,7 +158,12 @@ async fn connect_inner(
     let session = match vpn.start_session(params).await {
         Ok(s) => s,
         Err(e) => {
-            vpn_failed(ctx, &e.message, "SESSION_START_FAILED", operational_for(&e.kind));
+            vpn_failed(
+                ctx,
+                &e.message,
+                "SESSION_START_FAILED",
+                operational_for(&e.kind),
+            );
             return Err(e);
         }
     };
@@ -153,7 +178,10 @@ async fn connect_inner(
         started_unix: started,
     });
     ctx.history.lock().push_open(&node_entry.address);
-    ctx.set_vpn(VpnState::ConnectedVerifying, "tunnel up; verifying data plane");
+    ctx.set_vpn(
+        VpnState::ConnectedVerifying,
+        "tunnel up; verifying data plane",
+    );
     spawn_watch(ctx.clone(), session.id.clone(), iface.clone());
 
     // 6. Verify the data plane (fresh WireGuard handshake).
@@ -168,11 +196,17 @@ async fn connect_inner(
     let reconcile_issue = reconcile_up(ctx, &iface).await;
 
     // 8. Connected.
-    ctx.metrics.connections_total.fetch_add(1, Ordering::Relaxed);
+    ctx.metrics
+        .connections_total
+        .fetch_add(1, Ordering::Relaxed);
     let mut message = format!(
         "connected to {} ({})",
         node_entry.address,
-        node_entry.protocols.first().cloned().unwrap_or_else(|| "vpn".into())
+        node_entry
+            .protocols
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "vpn".into())
     );
     if let Some(issue) = reconcile_issue {
         ctx.send_probe("network", false, issue.clone());
@@ -317,7 +351,9 @@ pub(crate) async fn disconnect(
     ctx.conn.lock().take();
     let rx = ctx.metrics.rx_bytes.load(Ordering::Relaxed);
     let tx = ctx.metrics.tx_bytes.load(Ordering::Relaxed);
-    ctx.metrics.disconnects_total.fetch_add(1, Ordering::Relaxed);
+    ctx.metrics
+        .disconnects_total
+        .fetch_add(1, Ordering::Relaxed);
     ctx.history
         .lock()
         .close_last("disconnected", &reason_text, rx, tx);
@@ -330,7 +366,10 @@ pub(crate) async fn disconnect(
 
     let kill = daemon_released && fw_removed;
     let dns_ok = dns_restored && !dns_revert_failed;
-    ctx.set_vpn(VpnState::Disconnected, &format!("disconnected ({reason_text})"));
+    ctx.set_vpn(
+        VpnState::Disconnected,
+        &format!("disconnected ({reason_text})"),
+    );
     Ok((kill, dns_ok))
 }
 
@@ -358,7 +397,9 @@ fn spawn_watch(ctx: Arc<Ctx>, session_id: String, _iface: String) {
             if !current {
                 break;
             }
-            let Some(vpn) = ctx.vpn.read().clone() else { break };
+            let Some(vpn) = ctx.vpn.read().clone() else {
+                break;
+            };
             match vpn.get_session(&session_id).await {
                 Ok(s) => {
                     misses = 0;
@@ -370,10 +411,7 @@ fn spawn_watch(ctx: Arc<Ctx>, session_id: String, _iface: String) {
                         .send(EngineEvent::SessionUpdate { session: s.clone() })
                         .await;
                     if ended {
-                        let reason = s
-                            .error
-                            .clone()
-                            .unwrap_or_else(|| s.status.clone());
+                        let reason = s.error.clone().unwrap_or_else(|| s.status.clone());
                         let _ = ctx
                             .event_tx
                             .send(EngineEvent::SessionEnded {
@@ -448,7 +486,9 @@ fn schedule_recovery(ctx: &Arc<Ctx>, node: Option<String>, reason: &str) {
     drop(rec);
 
     let delay = ctx.backoff_secs(next).max(1);
-    ctx.metrics.recovery_attempts.fetch_add(1, Ordering::Relaxed);
+    ctx.metrics
+        .recovery_attempts
+        .fetch_add(1, Ordering::Relaxed);
     push_recovery_event(
         ctx,
         "session",
@@ -493,13 +533,7 @@ pub(crate) async fn recovery_attempt(ctx: &Arc<Ctx>, node: Option<String>) {
                 let mut rec = ctx.recovery.lock();
                 rec.attempts += 1;
             }
-            push_recovery_event(
-                ctx,
-                "session",
-                "reconnect-failed",
-                &e.message,
-                attempt + 1,
-            );
+            push_recovery_event(ctx, "session", "reconnect-failed", &e.message, attempt + 1);
             schedule_recovery(ctx, node, &e.message);
         }
     }
@@ -533,8 +567,7 @@ async fn reconcile_up(ctx: &Arc<Ctx>, iface: &str) -> Option<String> {
     let mut issue: Option<String> = None;
 
     // 1. Exclude routes (needs the pre-connect default route).
-    let need_excludes =
-        !cfg.routing.exclude_cidrs.is_empty() && !ctx.net_applied.lock().excludes;
+    let need_excludes = !cfg.routing.exclude_cidrs.is_empty() && !ctx.net_applied.lock().excludes;
     if need_excludes {
         match dvpn_net::routing::capture_default_route(dvpn_net::routing::RouteFamily::V4).await {
             Ok(route) => {
@@ -602,7 +635,9 @@ async fn reconcile_down(ctx: &Arc<Ctx>) -> (bool, bool) {
         let _ = dvpn_net::routing::remove_excludes(&cfg.routing.exclude_cidrs).await;
     }
     if applied.dns {
-        dns = dvpn_net::dns::restore_dns(&ctx.tunnel_iface()).await.is_ok();
+        dns = dvpn_net::dns::restore_dns(&ctx.tunnel_iface())
+            .await
+            .is_ok();
     }
     *ctx.net_applied.lock() = crate::ctx::NetApplied::default();
     (fw, dns)
@@ -711,6 +746,10 @@ pub(crate) async fn set_network(
         &format!("network switched to {}", network.as_str()),
         None,
     );
-    ctx.push_log("info", "engine", &format!("network switched to {}", network.as_str()));
+    ctx.push_log(
+        "info",
+        "engine",
+        &format!("network switched to {}", network.as_str()),
+    );
     Ok(network)
 }

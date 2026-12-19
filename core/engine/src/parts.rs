@@ -28,9 +28,8 @@ pub type VpnFactory = Arc<dyn Fn() -> BoxFut<Box<dyn crate::vpn::VpnDaemon>> + S
 
 /// Builds a [`ChainSource`] for one network environment (used at startup
 /// and when the operator switches devnet/mainnet).
-pub type ChainFactory = Arc<
-    dyn Fn(&DvpnConfig) -> Result<Box<dyn crate::chain::ChainSource>, DvpnError> + Send + Sync,
->;
+pub type ChainFactory =
+    Arc<dyn Fn(&DvpnConfig) -> Result<Box<dyn crate::chain::ChainSource>, DvpnError> + Send + Sync>;
 
 /// Read-only observation of the local tunnel interface.
 pub trait TunnelSource: Send + Sync + 'static {

@@ -115,18 +115,16 @@ impl WinSettings {
     /// Basic sanity checks before the settings are persisted or used.
     pub fn validate(&self) -> Result<(), DvpnError> {
         if self.core_host.trim().is_empty() {
-            return Err(DvpnError::new(
-                ErrorKind::InvalidConfig,
-                "core host must not be empty",
-            )
-            .with_source("wincommon"));
+            return Err(
+                DvpnError::new(ErrorKind::InvalidConfig, "core host must not be empty")
+                    .with_source("wincommon"),
+            );
         }
         if self.core_port == 0 {
-            return Err(DvpnError::new(
-                ErrorKind::InvalidConfig,
-                "core port must not be 0",
-            )
-            .with_source("wincommon"));
+            return Err(
+                DvpnError::new(ErrorKind::InvalidConfig, "core port must not be 0")
+                    .with_source("wincommon"),
+            );
         }
         if self.ca_path.trim().is_empty()
             || self.device_cert_path.trim().is_empty()
@@ -202,16 +200,14 @@ mod tests {
         assert_eq!(d.core_port, 7443);
         assert_eq!(d.theme, "dark");
         assert!(d.ca_path.replace('\\', "/").ends_with("dvpn/ca.pem"));
-        assert!(
-            d.device_cert_path
-                .replace('\\', "/")
-                .ends_with("dvpn/device.crt")
-        );
-        assert!(
-            d.device_key_path
-                .replace('\\', "/")
-                .ends_with("dvpn/device.key")
-        );
+        assert!(d
+            .device_cert_path
+            .replace('\\', "/")
+            .ends_with("dvpn/device.crt"));
+        assert!(d
+            .device_key_path
+            .replace('\\', "/")
+            .ends_with("dvpn/device.key"));
     }
 
     #[test]
@@ -287,7 +283,11 @@ mod tests {
         let mut s = sample();
         s.device_cert_path = dir.path().join("device.crt").to_string_lossy().into_owned();
         s.device_key_path = dir.path().join("device.key").to_string_lossy().into_owned();
-        s.ca_path = dir.path().join("missing-ca.pem").to_string_lossy().into_owned();
+        s.ca_path = dir
+            .path()
+            .join("missing-ca.pem")
+            .to_string_lossy()
+            .into_owned();
         let err = s.build_client().unwrap_err();
         assert_eq!(err.kind, ErrorKind::InvalidConfig, "{err}");
         assert!(

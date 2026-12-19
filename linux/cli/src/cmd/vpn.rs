@@ -167,8 +167,14 @@ pub async fn disconnect(ctl: &Ctl, reason: Option<&str>) -> Result<Output, DvpnE
                 }))?));
             }
             let mut out = String::from("disconnected\n");
-            line(&mut out, format!("kill switch released: {}", yes_no(kill_switch_released)));
-            line(&mut out, format!("dns reverted:         {}", yes_no(dns_reverted)));
+            line(
+                &mut out,
+                format!("kill switch released: {}", yes_no(kill_switch_released)),
+            );
+            line(
+                &mut out,
+                format!("dns reverted:         {}", yes_no(dns_reverted)),
+            );
             let mut output = Output::plain(out);
             if !kill_switch_released {
                 output = output.with_stderr(
@@ -277,7 +283,11 @@ fn render_connection(v: &ConnectionView) -> String {
     kv(&mut out, "  interface:", or_dash(&v.tunnel.interface));
     kv(&mut out, "  transport:", or_dash(&v.tunnel.transport));
     kv(&mut out, "  endpoint:", or_dash(&v.tunnel.endpoint));
-    kv(&mut out, "  handshake:", fmt_age(v.tunnel.handshake_latest_unix));
+    kv(
+        &mut out,
+        "  handshake:",
+        fmt_age(v.tunnel.handshake_latest_unix),
+    );
     kv(
         &mut out,
         "  verified:",

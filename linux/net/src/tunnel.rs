@@ -114,7 +114,10 @@ pub fn parse_wg_dump(output: &str) -> Option<WgDump> {
     let interface_line = lines.next()?;
     let interface_fields: Vec<&str> = interface_line.split('\t').collect();
     if interface_fields.len() < 4 {
-        tracing::debug!(fields = interface_fields.len(), "wg dump interface line malformed");
+        tracing::debug!(
+            fields = interface_fields.len(),
+            "wg dump interface line malformed"
+        );
         return None;
     }
 
@@ -180,10 +183,7 @@ pEerPublicKeyBase64EncodedValueNoPadding1=\t(none)\t203.0.113.10:51820\t10.14.0.
     #[test]
     fn parses_realistic_dump() {
         let parsed = parse_wg_dump(REALISTIC_DUMP).unwrap();
-        assert_eq!(
-            parsed.endpoint.as_deref(),
-            Some("203.0.113.10:51820")
-        );
+        assert_eq!(parsed.endpoint.as_deref(), Some("203.0.113.10:51820"));
         assert_eq!(parsed.latest_handshake_unix, Some(1719888000));
         assert_eq!(parsed.rx_bytes, 123456);
         assert_eq!(parsed.tx_bytes, 789);

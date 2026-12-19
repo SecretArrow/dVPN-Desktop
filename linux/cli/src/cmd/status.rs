@@ -2,10 +2,8 @@
 //! `diagnostics`, `connectivity-test`, `history`, `logs`.
 
 use crate::api::Ctl;
-use crate::cmd::{line, kv, to_json, unexpected, Output};
-use crate::fmt::{
-    chip, fmt_bytes, fmt_ms, fmt_table, fmt_ts, fmt_uptime, mark, or_dash,
-};
+use crate::cmd::{kv, line, to_json, unexpected, Output};
+use crate::fmt::{chip, fmt_bytes, fmt_ms, fmt_table, fmt_ts, fmt_uptime, mark, or_dash};
 use dvpn_shared::protocol::LogEntry;
 use dvpn_shared::states::StatusSnapshot;
 use dvpn_shared::types::{
@@ -32,7 +30,11 @@ fn render_status(s: &StatusSnapshot, json: bool) -> Result<Output, DvpnError> {
     kv(&mut out, "network:", format!("[{}]", s.network.as_str()));
     kv(&mut out, "uptime:", fmt_uptime(s.uptime_seconds));
     kv(&mut out, "message:", or_dash(&s.message));
-    kv(&mut out, "error_code:", or_dash(s.error_code.as_deref().unwrap_or("")));
+    kv(
+        &mut out,
+        "error_code:",
+        or_dash(s.error_code.as_deref().unwrap_or("")),
+    );
     kv(&mut out, "timestamp:", fmt_ts(Some(s.timestamp_unix)));
     Ok(Output::plain(out))
 }
@@ -83,10 +85,18 @@ fn render_metrics(m: &MetricsSnapshot, json: bool) -> Result<Output, DvpnError> 
     let mut out = String::new();
     kv(&mut out, "uptime:", fmt_uptime(m.uptime_seconds));
     kv(&mut out, "cpu:", format!("{:.1}%", m.cpu_percent));
-    kv(&mut out, "memory rss:", fmt_bytes(m.memory_rss_kb.saturating_mul(1024)));
+    kv(
+        &mut out,
+        "memory rss:",
+        fmt_bytes(m.memory_rss_kb.saturating_mul(1024)),
+    );
     kv(&mut out, "api requests:", m.api_requests_total);
     kv(&mut out, "api errors:", m.api_errors_total);
-    kv(&mut out, "watchdog:", format!("{} restarts", m.daemon_watchdog_restarts));
+    kv(
+        &mut out,
+        "watchdog:",
+        format!("{} restarts", m.daemon_watchdog_restarts),
+    );
     kv(&mut out, "sessions:", m.sessions.len());
     kv(&mut out, "tunnel rx:", fmt_bytes(m.tunnel.rx_bytes));
     kv(&mut out, "tunnel tx:", fmt_bytes(m.tunnel.tx_bytes));
@@ -248,7 +258,12 @@ fn history_row(e: &HistoryEntry) -> Vec<String> {
     ]
 }
 
-pub async fn logs(ctl: &Ctl, limit: u32, since: Option<i64>, filter: Option<String>) -> Result<Output, DvpnError> {
+pub async fn logs(
+    ctl: &Ctl,
+    limit: u32,
+    since: Option<i64>,
+    filter: Option<String>,
+) -> Result<Output, DvpnError> {
     match ctl
         .request(ApiRequest::GetLogs {
             since_unix: since,

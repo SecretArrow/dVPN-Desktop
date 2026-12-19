@@ -5,7 +5,7 @@ use std::io::Read;
 use std::path::Path;
 
 use crate::api::Ctl;
-use crate::cmd::{line, kv, to_json, unexpected, Output};
+use crate::cmd::{kv, line, to_json, unexpected, Output};
 use crate::fmt::{fmt_table, fmt_ts, truncate_mid, yes_no};
 use dvpn_shared::protocol::toml_spanning_value::TomlSpanningValue;
 use dvpn_shared::types::DeviceInfo;
@@ -100,11 +100,8 @@ fn read_input(file: &str) -> Result<String, DvpnError> {
 }
 
 fn config_io_error(what: &str, e: std::io::Error) -> DvpnError {
-    DvpnError::new(
-        ErrorKind::InvalidConfig,
-        format!("cannot read {what}: {e}"),
-    )
-    .with_source("dvpnctl")
+    DvpnError::new(ErrorKind::InvalidConfig, format!("cannot read {what}: {e}"))
+        .with_source("dvpnctl")
 }
 
 pub async fn devices(ctl: &Ctl) -> Result<Output, DvpnError> {
@@ -161,9 +158,9 @@ pub async fn devices_revoke(ctl: &Ctl, device_id: &str, yes: bool) -> Result<Out
         })
         .await?
     {
-        ApiResponse::DeviceRevoked { device_id } => Ok(Output::plain(format!(
-            "revoked: {device_id}\n"
-        ))),
+        ApiResponse::DeviceRevoked { device_id } => {
+            Ok(Output::plain(format!("revoked: {device_id}\n")))
+        }
         other => Err(unexpected("devices revoke", &other)),
     }
 }

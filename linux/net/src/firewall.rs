@@ -81,8 +81,12 @@ pub fn render_ruleset(spec: &FirewallSpec) -> String {
     out.push_str("table inet dvpn_mgmt {\n\tchain output {\n");
     out.push_str("\t\ttype filter hook output priority 0; policy accept;\n\n");
 
-    out.push_str("\t\t# --- accepts: loopback / tunnel / dhcp / link-local / management / rpc ---\n");
-    out.push_str("\t\t# --- (MUST precede every drop rule below)                             ---\n");
+    out.push_str(
+        "\t\t# --- accepts: loopback / tunnel / dhcp / link-local / management / rpc ---\n",
+    );
+    out.push_str(
+        "\t\t# --- (MUST precede every drop rule below)                             ---\n",
+    );
     out.push_str("\t\toif \"lo\" accept comment \"loopback\"\n");
     if !spec.tunnel_iface.is_empty() {
         out.push_str(&format!(
@@ -106,17 +110,24 @@ pub fn render_ruleset(spec: &FirewallSpec) -> String {
                 ));
             }
             None => {
-                tracing::warn!(cidr = cidr.as_str(), "firewall allow cidr invalid; skipping");
+                tracing::warn!(
+                    cidr = cidr.as_str(),
+                    "firewall allow cidr invalid; skipping"
+                );
             }
         }
     }
     for address in &spec.rpc_addresses {
         match address {
             IpAddr::V4(v4) => {
-                out.push_str(&format!("\t\tip daddr {v4} accept comment \"rpc endpoint\"\n"));
+                out.push_str(&format!(
+                    "\t\tip daddr {v4} accept comment \"rpc endpoint\"\n"
+                ));
             }
             IpAddr::V6(v6) => {
-                out.push_str(&format!("\t\tip6 daddr {v6} accept comment \"rpc endpoint\"\n"));
+                out.push_str(&format!(
+                    "\t\tip6 daddr {v6} accept comment \"rpc endpoint\"\n"
+                ));
             }
         }
     }
@@ -125,8 +136,12 @@ pub fn render_ruleset(spec: &FirewallSpec) -> String {
         out.push_str("\n\t\t# --- drops: leak protection (strictly AFTER the accepts above) ---\n");
     }
     if spec.block_plain_dns {
-        out.push_str("\t\tudp dport 53 drop comment \"plain dns outside tunnel/lo/rpc exemptions\"\n");
-        out.push_str("\t\ttcp dport 53 drop comment \"plain dns outside tunnel/lo/rpc exemptions\"\n");
+        out.push_str(
+            "\t\tudp dport 53 drop comment \"plain dns outside tunnel/lo/rpc exemptions\"\n",
+        );
+        out.push_str(
+            "\t\ttcp dport 53 drop comment \"plain dns outside tunnel/lo/rpc exemptions\"\n",
+        );
     }
     if spec.block_ipv6_egress {
         out.push_str("\t\tmeta nfproto ipv6 drop comment \"ipv6 leak protection; only valid when routing.ipv6=false\"\n");
@@ -158,7 +173,11 @@ pub async fn resolve_hosts(hosts: &[String]) -> Vec<IpAddr> {
                 tracing::warn!(host = host.as_str(), error = %join_error, "rpc host resolution task failed; skipping");
             }
             Err(_) => {
-                tracing::warn!(host = host.as_str(), timeout_secs = RESOLVE_TIMEOUT_SECS, "rpc host resolution timed out; skipping");
+                tracing::warn!(
+                    host = host.as_str(),
+                    timeout_secs = RESOLVE_TIMEOUT_SECS,
+                    "rpc host resolution timed out; skipping"
+                );
             }
         }
     }
@@ -341,9 +360,9 @@ mod tests {
             "ip daddr 139.59.1.1 accept",
             "ip6 daddr 2001:db8::53 accept",
         ] {
-            let pos = ruleset.find(needle).unwrap_or_else(|| {
-                panic!("ruleset missing accept rule '{needle}'")
-            });
+            let pos = ruleset
+                .find(needle)
+                .unwrap_or_else(|| panic!("ruleset missing accept rule '{needle}'"));
             assert!(pos < first_drop, "'{needle}' rendered after first drop");
         }
     }

@@ -168,7 +168,10 @@ async fn write_resolv_conf_at(path: &Path, backup: &Path, servers: &[IpAddr]) ->
     if !backup.exists() {
         if let Ok(current) = tokio::fs::read_to_string(path).await {
             atomic_write(backup, &current).await?;
-            tracing::debug!(backup = backup.display().to_string(), "resolv.conf backed up");
+            tracing::debug!(
+                backup = backup.display().to_string(),
+                "resolv.conf backed up"
+            );
         }
     } else {
         tracing::debug!("resolv.conf backup already exists; keeping the original");
@@ -191,7 +194,10 @@ async fn restore_resolv_conf_at(path: &Path, backup: &Path) -> Result<()> {
     tokio::fs::rename(backup, path)
         .await
         .map_err(|e| io_error("restore resolv.conf", e))?;
-    tracing::debug!(path = path.display().to_string(), "resolv.conf restored from backup");
+    tracing::debug!(
+        path = path.display().to_string(),
+        "resolv.conf restored from backup"
+    );
     Ok(())
 }
 
@@ -229,12 +235,9 @@ async fn atomic_write(path: &Path, contents: &str) -> Result<()> {
 
 /// Wrap an io failure as [`ErrorKind::NetworkUnavailable`].
 fn io_error(context: &str, e: std::io::Error) -> DvpnError {
-    DvpnError::new(
-        ErrorKind::NetworkUnavailable,
-        format!("{context}: {e}"),
-    )
-    .with_source(ERROR_SOURCE)
-    .retryable(true)
+    DvpnError::new(ErrorKind::NetworkUnavailable, format!("{context}: {e}"))
+        .with_source(ERROR_SOURCE)
+        .retryable(true)
 }
 
 #[cfg(test)]
@@ -290,14 +293,22 @@ mod tests {
         assert_eq!(plan.backend, DnsBackend::ResolvConf);
         assert!(plan.commands.is_empty());
         assert_eq!(plan.resolv_conf_servers.len(), 2);
-        assert_eq!(plan.resolv_conf_servers[1].to_string(), "2606:4700:4700::1111");
+        assert_eq!(
+            plan.resolv_conf_servers[1].to_string(),
+            "2606:4700:4700::1111"
+        );
     }
 
     #[test]
     fn plan_dns_tunnel_and_system_are_noops() {
         for policy in [DnsPolicy::Tunnel, DnsPolicy::System] {
-            assert!(plan_dns_apply(policy, &[ip("1.1.1.1")], "dvpn-c0", DnsBackend::Resolved).is_none());
-            assert!(plan_dns_apply(policy, &[ip("1.1.1.1")], "dvpn-c0", DnsBackend::ResolvConf).is_none());
+            assert!(
+                plan_dns_apply(policy, &[ip("1.1.1.1")], "dvpn-c0", DnsBackend::Resolved).is_none()
+            );
+            assert!(
+                plan_dns_apply(policy, &[ip("1.1.1.1")], "dvpn-c0", DnsBackend::ResolvConf)
+                    .is_none()
+            );
         }
         // custom without servers → nothing applicable
         assert!(plan_dns_apply(DnsPolicy::Custom, &[], "dvpn-c0", DnsBackend::Resolved).is_none());

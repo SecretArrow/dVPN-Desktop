@@ -30,7 +30,11 @@ pub struct DataPlaneVerification {
 /// * a handshake timestamp in the future counts as age 0 (tolerates clock
 ///   skew between host and node);
 /// * a `None` handshake means "never handshaked" → not fresh.
-pub fn evaluate(tunnel: &crate::tunnel::TunnelStatus, now_unix: i64, max_handshake_age_secs: u64) -> DataPlaneVerification {
+pub fn evaluate(
+    tunnel: &crate::tunnel::TunnelStatus,
+    now_unix: i64,
+    max_handshake_age_secs: u64,
+) -> DataPlaneVerification {
     if !tunnel.exists {
         return DataPlaneVerification {
             handshake_fresh: false,
@@ -63,7 +67,11 @@ pub fn evaluate(tunnel: &crate::tunnel::TunnelStatus, now_unix: i64, max_handsha
 
     let traffic_seen = tunnel.rx_bytes.saturating_add(tunnel.tx_bytes) > 0;
     if traffic_seen {
-        tracing::debug!(rx = tunnel.rx_bytes, tx = tunnel.tx_bytes, "tunnel traffic observed");
+        tracing::debug!(
+            rx = tunnel.rx_bytes,
+            tx = tunnel.tx_bytes,
+            "tunnel traffic observed"
+        );
     } else {
         reasons.push("no traffic transferred through the tunnel".into());
     }

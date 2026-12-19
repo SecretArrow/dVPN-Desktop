@@ -20,9 +20,9 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy (implemented crates)
         # deny correctness/suspicious lints; style lints reported but non-blocking
-        run: cargo clippy -p dvpn-shared -p dvpn-sentinel -p dvpn-solana -p dvpn-daemon -p dvpnctl --all-targets -- -D clippy::correctness -D clippy::suspicious
+        run: cargo clippy -p dvpn-shared -p dvpn-sentinel -p dvpn-solana -p dvpn-security -p dvpn-net -p dvpn-engine -p dvpn-api -p dvpn-daemon -p dvpnctl --all-targets -- -D clippy::correctness -D clippy::suspicious
       - name: Tests
-        # default members = Linux crates (windows crates are stubs/Tauri; checked on windows runners)
+        # default members = Linux crates (the Tauri app compiles on windows runners)
         run: cargo test
       - name: Build release binaries
         run: cargo build --release -p dvpn-daemon -p dvpnctl

@@ -1,7 +1,7 @@
 //! Security commands: `security`, `certs`, `audit`.
 
 use crate::api::Ctl;
-use crate::cmd::{line, kv, to_json, unexpected, Output};
+use crate::cmd::{kv, line, to_json, unexpected, Output};
 use crate::fmt::{fmt_table, fmt_ts, mark, or_dash, truncate_mid, yes_no};
 use dvpn_shared::types::SecurityStatus;
 use dvpn_shared::{ApiRequest, ApiResponse, DvpnError};
@@ -24,7 +24,10 @@ fn render_security(s: &SecurityStatus) -> String {
     kv(
         &mut out,
         "client certs:",
-        format!("{} valid / {} revoked", s.client_certs_valid, s.client_certs_revoked),
+        format!(
+            "{} valid / {} revoked",
+            s.client_certs_valid, s.client_certs_revoked
+        ),
     );
     kv(&mut out, "ca expiry:", fmt_ts(Some(s.ca_expiry_unix)));
     kv(&mut out, "audit events:", s.audit_events);
@@ -91,11 +94,7 @@ pub async fn audit(ctl: &Ctl, limit: u32) -> Result<Output, DvpnError> {
                     e.actor.clone(),
                     e.action.clone(),
                     crate::fmt::chip(&e.outcome),
-                    e.target
-                        .as_deref()
-                        .map(or_dash)
-                        .unwrap_or("—")
-                        .to_string(),
+                    e.target.as_deref().map(or_dash).unwrap_or("—").to_string(),
                 ]);
             }
             Ok(Output::plain(fmt_table(rows)))

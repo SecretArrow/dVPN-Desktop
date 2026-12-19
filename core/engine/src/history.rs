@@ -45,12 +45,7 @@ impl HistoryStore {
 
     /// Close the last open entry (started, not yet ended).
     pub(crate) fn close_last(&mut self, state: &str, reason: &str, rx: u64, tx: u64) {
-        if let Some(entry) = self
-            .entries
-            .iter_mut()
-            .rev()
-            .find(|e| e.ended_at.is_none())
-        {
+        if let Some(entry) = self.entries.iter_mut().rev().find(|e| e.ended_at.is_none()) {
             entry.ended_at = Some(chrono::Utc::now().timestamp());
             entry.state = state.to_string();
             if !reason.is_empty() {

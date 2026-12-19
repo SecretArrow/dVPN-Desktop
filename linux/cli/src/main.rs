@@ -321,30 +321,28 @@ async fn main() {
             print_version(json);
             std::process::exit(0);
         }
-        Command::Client { command } => {
-            match command {
-                ClientCmd::Register {
-                    cn,
-                    out,
-                    days,
-                    state_dir,
-                } => {
-                    let args = RegisterArgs {
-                        cn: cn.clone(),
-                        out: out.clone(),
-                        days: *days,
-                        state_dir: state_dir
-                            .clone()
-                            .unwrap_or_else(|| PathBuf::from(DEFAULT_STATE_DIR)),
-                        json,
-                    };
-                    match cmd::register_device(&args) {
-                        Ok(output) => emit(output),
-                        Err(e) => fail(e, json),
-                    }
+        Command::Client { command } => match command {
+            ClientCmd::Register {
+                cn,
+                out,
+                days,
+                state_dir,
+            } => {
+                let args = RegisterArgs {
+                    cn: cn.clone(),
+                    out: out.clone(),
+                    days: *days,
+                    state_dir: state_dir
+                        .clone()
+                        .unwrap_or_else(|| PathBuf::from(DEFAULT_STATE_DIR)),
+                    json,
+                };
+                match cmd::register_device(&args) {
+                    Ok(output) => emit(output),
+                    Err(e) => fail(e, json),
                 }
             }
-        }
+        },
         _ => {}
     }
 
@@ -522,7 +520,14 @@ mod tests {
             vec!["node", "SomeBase58Address"],
             vec!["inspect", "SomeBase58Address"],
             vec!["connect"],
-            vec!["connect", "nodeaddr", "--mode", "stream", "--escrow-units", "5"],
+            vec![
+                "connect",
+                "nodeaddr",
+                "--mode",
+                "stream",
+                "--escrow-units",
+                "5",
+            ],
             vec!["disconnect"],
             vec!["disconnect", "user", "asked", "for", "this"],
             vec!["network", "get"],
@@ -540,7 +545,16 @@ mod tests {
             vec!["audit", "50"],
             vec!["logs", "100", "--since", "1700000000", "--filter", "tunnel"],
             vec!["client", "register", "--cn", "win-01", "--days", "30"],
-            vec!["client", "register", "--cn", "win-01", "--out", "/tmp/win-01", "--state-dir", "/tmp/d"],
+            vec![
+                "client",
+                "register",
+                "--cn",
+                "win-01",
+                "--out",
+                "/tmp/win-01",
+                "--state-dir",
+                "/tmp/d",
+            ],
             vec!["history", "5"],
             vec!["transactions", "7"],
             vec!["connectivity-test"],
@@ -549,8 +563,7 @@ mod tests {
             vec!["version"],
         ] {
             let argv = std::iter::once("dvpnctl").chain(args.iter().copied());
-            Cli::try_parse_from(argv)
-                .unwrap_or_else(|e| panic!("failed to parse {args:?}: {e}"));
+            Cli::try_parse_from(argv).unwrap_or_else(|e| panic!("failed to parse {args:?}: {e}"));
         }
     }
 

@@ -36,9 +36,7 @@ fn main() -> ExitCode {
         }
         Some(other) => {
             eprintln!("dvpn-winsvc: unrecognized command {other:?}");
-            eprintln!(
-                "usage: dvpn-winsvc <install|uninstall|run|console|status|version>"
-            );
+            eprintln!("usage: dvpn-winsvc <install|uninstall|run|console|status|version>");
             ExitCode::from(64)
         }
     }
@@ -147,7 +145,9 @@ fn cmd_status() -> ExitCode {
 #[cfg(not(windows))]
 fn windows_only(what: &str) -> ExitCode {
     eprintln!("dvpn-winsvc: '{what}' is Windows-only (requires sc.exe).");
-    eprintln!("dvpn-winsvc: use 'console' to run the monitoring loop in the foreground on this platform.");
+    eprintln!(
+        "dvpn-winsvc: use 'console' to run the monitoring loop in the foreground on this platform."
+    );
     ExitCode::from(1)
 }
 
@@ -199,14 +199,13 @@ mod service {
                 _ => ServiceControlHandlerResult::NotImplemented,
             }
         };
-        let status_handle =
-            match service_control_handler::register(SERVICE_NAME, event_handler) {
-                Ok(handle) => handle,
-                Err(e) => {
-                    eprintln!("dvpn-winsvc: cannot register the service control handler: {e}");
-                    return;
-                }
-            };
+        let status_handle = match service_control_handler::register(SERVICE_NAME, event_handler) {
+            Ok(handle) => handle,
+            Err(e) => {
+                eprintln!("dvpn-winsvc: cannot register the service control handler: {e}");
+                return;
+            }
+        };
 
         if let Err(e) = status_handle.set_service_status(ServiceStatus {
             service_type: ServiceType::OWN_PROCESS,
@@ -227,7 +226,10 @@ mod service {
             eprintln!("dvpn-winsvc: cannot initialise file logging: {e}");
         }
 
-        let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+        let runtime = match tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+        {
             Ok(rt) => rt,
             Err(e) => {
                 eprintln!("dvpn-winsvc: cannot build the tokio runtime: {e}");
@@ -239,9 +241,7 @@ mod service {
         set_stopped(&status_handle);
     }
 
-    fn set_stopped(
-        status_handle: &windows_service::service_control_handler::ServiceStatusHandle,
-    ) {
+    fn set_stopped(status_handle: &windows_service::service_control_handler::ServiceStatusHandle) {
         let _ = status_handle.set_service_status(ServiceStatus {
             service_type: ServiceType::OWN_PROCESS,
             current_state: ServiceState::Stopped,
@@ -261,7 +261,9 @@ fn cmd_run() -> ExitCode {
 #[cfg(not(windows))]
 fn cmd_run() -> ExitCode {
     eprintln!("dvpn-winsvc: 'run' is Windows-only — the DVPNCoreSvc entry point requires the Windows service dispatcher.");
-    eprintln!("dvpn-winsvc: use 'console' to run the monitoring loop in the foreground on this platform.");
+    eprintln!(
+        "dvpn-winsvc: use 'console' to run the monitoring loop in the foreground on this platform."
+    );
     ExitCode::from(1)
 }
 
@@ -280,7 +282,10 @@ fn cmd_console() -> ExitCode {
     );
 
     let (_shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
-    let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
         Ok(rt) => rt,
         Err(e) => {
             eprintln!("dvpn-winsvc: cannot build the tokio runtime: {e}");

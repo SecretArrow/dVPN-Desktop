@@ -230,9 +230,7 @@ impl Ctx {
     /// Default payment mode from the configuration.
     pub(crate) fn default_mode(&self) -> dvpn_shared::protocol::PaymentMode {
         match dvpn_sentinel::PaymentMode::parse(&self.cfg.read().sentinel.payment_mode) {
-            Some(dvpn_sentinel::PaymentMode::Stream) => {
-                dvpn_shared::protocol::PaymentMode::Stream
-            }
+            Some(dvpn_sentinel::PaymentMode::Stream) => dvpn_shared::protocol::PaymentMode::Stream,
             _ => dvpn_shared::protocol::PaymentMode::Voucher,
         }
     }

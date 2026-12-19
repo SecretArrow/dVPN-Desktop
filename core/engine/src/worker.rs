@@ -24,6 +24,29 @@ pub(crate) async fn run(
         "engine starting; probing subsystems",
         None,
     );
+    // Crash recovery: if a previous engine instance died while connected,
+    // its dvpn_mgmt firewall table (plain-DNS/IPv6 leak protection) may
+    // still be loaded while no session is active — remove it so the host is
+    // not silently degraded.  The Sentinel daemon's own table is never
+    // touched.
+    let no_session = ctx.conn.lock().is_none();
+    if no_session && dvpn_net::firewall::loaded().await {
+        tracing::warn!(
+            "stale dvpn_mgmt firewall table without an active session; removing (crash recovery)"
+        );
+        match dvpn_net::firewall::remove().await {
+            Ok(()) => ctx.push_log(
+                "info",
+                "engine",
+                "removed a stale dvpn_mgmt table at startup",
+            ),
+            Err(e) => {
+                tracing::warn!(error = %e.message, "cannot remove the stale firewall table; manual cleanup may be needed");
+                ctx.send_probe("firewall-cleanup", false, e.message.clone());
+            }
+        }
+    }
+
     crate::probe::spawn_all(&ctx);
 
     let interval_secs = ctx.cfg.read().monitor.interval_secs.max(1);
@@ -33,25 +56,44 @@ pub(crate) async fn run(
 
     loop {
         let cmd = tokio::select! {
-            maybe = rx.recv() => match maybe {
-                None => break,
-                Some(cmd) => cmd,
-            },
-            ev = event_rx.recv() => match ev {
-                None => break,
-                Some(ev) => {
-                    crate::events::handle(&ctx, ev).await;
+                maybe = rx.recv() => match maybe {
+                    None => break,
+                    Some(cmd) => cmd,
+                },
+                ev = event_rx.recv() => match ev {
+                    None => break,
+                    Some(ev) => {
+                        crate::events::handle(&ctx, ev).await;
+                        continue;
+                    }
+                },
+                _ = ticker.tick() => {
+                    // Crash recovery: if a previous engine instance died while connected,
+        // its dvpn_mgmt firewall table (plain-DNS/IPv6 leak protection) may
+        // still be loaded while no session is active — remove it so the host is
+        // not silently degraded.  The Sentinel daemon's own table is never
+        // touched.
+        let no_session = ctx.conn.lock().is_none();
+        if no_session && dvpn_net::firewall::loaded().await {
+            tracing::warn!("stale dvpn_mgmt firewall table without an active session; removing (crash recovery)");
+            match dvpn_net::firewall::remove().await {
+                Ok(()) => ctx.push_log("info", "engine", "removed a stale dvpn_mgmt table at startup"),
+                Err(e) => {
+                    tracing::warn!(error = %e.message, "cannot remove the stale firewall table; manual cleanup may be needed");
+                    ctx.send_probe("firewall-cleanup", false, e.message.clone());
+                }
+            }
+        }
+
+        crate::probe::spawn_all(&ctx);
                     continue;
                 }
-            },
-            _ = ticker.tick() => {
-                crate::probe::spawn_all(&ctx);
-                continue;
-            }
-        };
+            };
         match cmd {
             EngineCmd::Request { req, actor, reply } => {
-                ctx.metrics.api_requests_total.fetch_add(1, Ordering::Relaxed);
+                ctx.metrics
+                    .api_requests_total
+                    .fetch_add(1, Ordering::Relaxed);
                 let resp = crate::dispatch::handle(&ctx, req, actor).await;
                 if matches!(resp, ApiResponse::Error { .. }) {
                     ctx.metrics.api_errors_total.fetch_add(1, Ordering::Relaxed);

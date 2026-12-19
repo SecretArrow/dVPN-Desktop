@@ -37,9 +37,7 @@ pub mod verify;
 
 pub use dns::{apply_dns, detect_backend, plan_dns_apply, restore_dns, DnsBackend, DnsPlan};
 pub use exec::{run_cmd, run_cmd_ignore_missing, run_cmd_stdin};
-pub use firewall::{
-    apply, loaded, remove, render_ruleset, resolve_hosts, FirewallSpec, NFT_TABLE,
-};
+pub use firewall::{apply, loaded, remove, render_ruleset, resolve_hosts, FirewallSpec, NFT_TABLE};
 pub use routing::{
     apply_excludes, capture_default_route, parse_default_route, parse_routes, plan_excludes,
     remove_excludes, routes_snapshot, DefaultRoute, RouteEntry, RouteFamily, EXCLUDE_METRIC,

@@ -39,20 +39,29 @@ pub fn register_device(args: &RegisterArgs) -> Result<Output, DvpnError> {
     let state = &args.state_dir;
     let ca = CertificateAuthority::init(&state.join("tls"), CA_DAYS).map_err(hint_root)?;
     let issued = ca.issue_device(&args.cn, args.days).map_err(hint_root)?;
-    let registry =
-        DeviceRegistry::load_or_init(&state.join("devices.json")).map_err(hint_root)?;
+    let registry = DeviceRegistry::load_or_init(&state.join("devices.json")).map_err(hint_root)?;
     let device = registry
         .register(&issued, "windows", &hostname())
         .map_err(hint_root)?;
 
-    let prefix = args
-        .out
-        .clone()
-        .unwrap_or_else(|| format!("./{}", args.cn));
+    let prefix = args.out.clone().unwrap_or_else(|| format!("./{}", args.cn));
     let crt_path = PathBuf::from(format!("{prefix}.crt"));
     let key_path = PathBuf::from(format!("{prefix}.key"));
     write_private(&crt_path, issued.cert_pem.as_bytes()).map_err(hint_root)?;
     write_private(&key_path, issued.key_pem.as_bytes()).map_err(hint_root)?;
+
+    // The API server audits every mutating request; local issuance bypasses
+    // the API, so the audit trail is appended here (same JSONL format).
+    append_audit_sync(
+        &state.join("audit.log"),
+        &dvpn_shared::protocol::AuditEvent {
+            timestamp_unix: chrono::Utc::now().timestamp(),
+            actor: "local".to_string(),
+            action: "client.register".to_string(),
+            outcome: "ok".to_string(),
+            target: Some(issued.fingerprint.clone()),
+        },
+    );
 
     if args.json {
         return Ok(Output::plain(
@@ -72,14 +81,40 @@ pub fn register_device(args: &RegisterArgs) -> Result<Output, DvpnError> {
     line(&mut out, format!("  device id:    {}", device.device_id));
     line(&mut out, format!("  common name:  {}", device.common_name));
     line(&mut out, format!("  fingerprint:  {}", issued.fingerprint));
-    line(&mut out, format!("  not after:    {}", crate::fmt::fmt_ts(Some(issued.not_after_unix))));
+    line(
+        &mut out,
+        format!(
+            "  not after:    {}",
+            crate::fmt::fmt_ts(Some(issued.not_after_unix))
+        ),
+    );
     line(&mut out, format!("  certificate:  {}", crt_path.display()));
     line(&mut out, format!("  private key:  {}", key_path.display()));
-    line(&mut out, format!("  ca:           {}", state.join("tls").display()));
+    line(
+        &mut out,
+        format!("  ca:           {}", state.join("tls").display()),
+    );
     line(&mut out, "");
-    line(&mut out, "copy the certificate and key to the Windows machine and fill in");
+    line(
+        &mut out,
+        "copy the certificate and key to the Windows machine and fill in",
+    );
     line(&mut out, "Settings -> device certificate / key paths.");
     Ok(Output::plain(out))
+}
+
+/// Appends one audit event (best-effort, same format as
+/// `dvpn_security::AuditLog::append`: one JSON object per line).
+fn append_audit_sync(path: &Path, event: &dvpn_shared::protocol::AuditEvent) {
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        if let Ok(line) = serde_json::to_string(event) {
+            let _ = writeln!(f, "{line}");
+        }
+    }
 }
 
 /// Writes a new file with mode 0600; existing files are never overwritten.

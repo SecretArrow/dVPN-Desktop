@@ -164,7 +164,10 @@ pub fn plan_excludes(exclude_cidrs: &[String], route: &DefaultRoute) -> Vec<Vec<
                 argv.push(gateway.to_string());
             }
             Some(_) => {
-                tracing::warn!(cidr = cidr.as_str(), "gateway family mismatch; adding dev-only exclude route");
+                tracing::warn!(
+                    cidr = cidr.as_str(),
+                    "gateway family mismatch; adding dev-only exclude route"
+                );
             }
             None => {}
         }
@@ -207,7 +210,10 @@ pub async fn apply_excludes(exclude_cidrs: &[String], route: &DefaultRoute) -> R
 pub async fn remove_excludes(exclude_cidrs: &[String]) -> Result<()> {
     for cidr in exclude_cidrs {
         if parse_cidr(cidr).is_none() {
-            tracing::warn!(cidr = cidr.as_str(), "exclude cidr invalid during removal; skipping");
+            tracing::warn!(
+                cidr = cidr.as_str(),
+                "exclude cidr invalid during removal; skipping"
+            );
             continue;
         }
         let is_v6 = cidr.contains(':');
@@ -297,10 +303,8 @@ mod tests {
 
     #[test]
     fn parse_default_route_with_via() {
-        let route = parse_default_route(
-            "default via 192.168.1.1 dev eth0 proto dhcp metric 100\n",
-        )
-        .unwrap();
+        let route = parse_default_route("default via 192.168.1.1 dev eth0 proto dhcp metric 100\n")
+            .unwrap();
         assert_eq!(route.iface, "eth0");
         assert_eq!(route.gateway.unwrap().to_string(), "192.168.1.1");
     }
@@ -315,17 +319,22 @@ mod tests {
 
     #[test]
     fn parse_default_route_point_to_point_without_via() {
-        let route = parse_default_route("default dev ppp0 proto dhcp scope link metric 50\n")
-            .unwrap();
+        let route =
+            parse_default_route("default dev ppp0 proto dhcp scope link metric 50\n").unwrap();
         assert_eq!(route.iface, "ppp0");
         assert!(route.gateway.is_none());
     }
 
     #[test]
     fn parse_default_route_first_line_wins_and_garbage_is_none() {
-        let two = "default via 10.0.0.1 dev eth0 metric 100\ndefault via 10.0.0.2 dev eth1 metric 200\n";
+        let two =
+            "default via 10.0.0.1 dev eth0 metric 100\ndefault via 10.0.0.2 dev eth1 metric 200\n";
         assert_eq!(
-            parse_default_route(two).unwrap().gateway.unwrap().to_string(),
+            parse_default_route(two)
+                .unwrap()
+                .gateway
+                .unwrap()
+                .to_string(),
             "10.0.0.1"
         );
         assert!(parse_default_route("192.168.1.0/24 dev eth0 proto kernel scope link\n").is_none());
@@ -344,8 +353,16 @@ mod tests {
         assert_eq!(
             plan,
             vec![s(&[
-                "ip", "route", "add", "10.10.0.0/16", "via", "192.168.1.1", "dev", "eth0",
-                "metric", "5"
+                "ip",
+                "route",
+                "add",
+                "10.10.0.0/16",
+                "via",
+                "192.168.1.1",
+                "dev",
+                "eth0",
+                "metric",
+                "5"
             ])]
         );
     }
@@ -359,7 +376,9 @@ mod tests {
         let plan = plan_excludes(&["fd00::/8".into()], &route);
         assert_eq!(
             plan,
-            vec![s(&["ip", "-6", "route", "add", "fd00::/8", "dev", "wlan0", "metric", "5"])]
+            vec![s(&[
+                "ip", "-6", "route", "add", "fd00::/8", "dev", "wlan0", "metric", "5"
+            ])]
         );
     }
 
@@ -373,7 +392,17 @@ mod tests {
         // v6 exclude with v4 gateway → dev-only route (kernel would reject a v4 via).
         assert_eq!(
             plan,
-            vec![s(&["ip", "-6", "route", "add", "2001:db8::/32", "dev", "eth0", "metric", "5"])]
+            vec![s(&[
+                "ip",
+                "-6",
+                "route",
+                "add",
+                "2001:db8::/32",
+                "dev",
+                "eth0",
+                "metric",
+                "5"
+            ])]
         );
     }
 

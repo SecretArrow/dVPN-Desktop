@@ -37,11 +37,9 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
             *ctx.last_connectivity.lock() = results.clone();
             ApiResponse::Connectivity { results }
         }
-        ApiRequest::GetHistory { limit } => {
-            ApiResponse::History {
+        ApiRequest::GetHistory { limit } => ApiResponse::History {
             entries: ctx.history.lock().tail(limit.min(200)),
-        }
-        }
+        },
 
         // ---- sentinel / nodes ----
         ApiRequest::ListNodes {
@@ -72,11 +70,9 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
             }
         }
         ApiRequest::InspectNode { address } => inspect_node(ctx, &address).await,
-        ApiRequest::ListSessions => {
-            ApiResponse::Sessions {
+        ApiRequest::ListSessions => ApiResponse::Sessions {
             sessions: crate::session::daemon_sessions(ctx).await,
-        }
-        }
+        },
         ApiRequest::WatchSession { id } => {
             // Poll-based watch: return the freshest snapshot of that session.
             let daemon = ctx.vpn.read().clone();
@@ -114,9 +110,7 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
             },
             Err(e) => err(e),
         },
-        ApiRequest::SentinelStatus => {
-            ApiResponse::SentinelStatus(sentinel_status(ctx).await)
-        }
+        ApiRequest::SentinelStatus => ApiResponse::SentinelStatus(sentinel_status(ctx).await),
 
         // ---- vpn ----
         ApiRequest::Connect {
@@ -127,26 +121,20 @@ pub(crate) async fn handle(ctx: &Arc<Ctx>, req: ApiRequest, actor: Actor) -> Api
             Ok(session) => ApiResponse::ConnectAccepted { session },
             Err(e) => err(e),
         },
-        ApiRequest::Disconnect { reason } => {
-            match crate::session::disconnect(ctx, reason).await {
-                Ok((kill_switch_released, dns_reverted)) => {
-                    ApiResponse::Disconnected {
-                        kill_switch_released,
-                        dns_reverted,
-                    }
-                }
-                Err(e) => err(e),
-            }
-        }
+        ApiRequest::Disconnect { reason } => match crate::session::disconnect(ctx, reason).await {
+            Ok((kill_switch_released, dns_reverted)) => ApiResponse::Disconnected {
+                kill_switch_released,
+                dns_reverted,
+            },
+            Err(e) => err(e),
+        },
         ApiRequest::Reconnect => match crate::session::reconnect(ctx).await {
             Ok(session) => ApiResponse::Reconnected { session },
             Err(e) => err(e),
         },
-        ApiRequest::GetConnection => {
-            ApiResponse::Connection {
-                connection: crate::session::connection_view(ctx).await,
-            }
-        }
+        ApiRequest::GetConnection => ApiResponse::Connection {
+            connection: crate::session::connection_view(ctx).await,
+        },
 
         // ---- wallet / blockchain ----
         ApiRequest::WalletStatus => ApiResponse::Wallet(wallet_status(ctx).await),
@@ -328,13 +316,12 @@ async fn wallet_status(ctx: &Arc<Ctx>) -> dvpn_shared::protocol::WalletStatusInf
 
 async fn sentinel_status(ctx: &Arc<Ctx>) -> SentinelStatusInfo {
     let cfg = ctx.cfg.read().clone();
-    let (socket, unit) =
-        dvpn_sentinel::DaemonEndpoint::new(
-            cfg.sentinel.state_root.clone(),
-            cfg.sentinel.instance.clone(),
-        )
-        .map(|e| (e.socket_path().display().to_string(), e.systemd_unit()))
-        .unwrap_or_else(|_| ("unknown".into(), "unknown".into()));
+    let (socket, unit) = dvpn_sentinel::DaemonEndpoint::new(
+        cfg.sentinel.state_root.clone(),
+        cfg.sentinel.instance.clone(),
+    )
+    .map(|e| (e.socket_path().display().to_string(), e.systemd_unit()))
+    .unwrap_or_else(|_| ("unknown".into(), "unknown".into()));
     let mut info = SentinelStatusInfo {
         daemon_version: None,
         daemon_network: None,
@@ -424,11 +411,10 @@ fn set_config(ctx: &Arc<Ctx>, doc: &str) -> ApiResponse {
     let new_cfg: dvpn_shared::DvpnConfig = match toml::from_str(doc) {
         Ok(c) => c,
         Err(e) => {
-            return err(DvpnError::new(
-                ErrorKind::InvalidConfig,
-                format!("cannot parse TOML: {e}"),
+            return err(
+                DvpnError::new(ErrorKind::InvalidConfig, format!("cannot parse TOML: {e}"))
+                    .with_source("engine"),
             )
-            .with_source("engine"))
         }
     };
     if let Err(e) = new_cfg.validate() {
@@ -455,7 +441,9 @@ fn set_config(ctx: &Arc<Ctx>, doc: &str) -> ApiResponse {
     if chain_changed {
         match (ctx.chain_factory)(&new_cfg) {
             Ok(chain) => *ctx.chain.write() = Arc::from(chain),
-            Err(e) => tracing::warn!(error = %e.message, "rebuilding the chain source failed; keeping the previous one"),
+            Err(e) => {
+                tracing::warn!(error = %e.message, "rebuilding the chain source failed; keeping the previous one")
+            }
         }
     }
     ctx.push_log("info", "engine", "configuration updated via set_config");
@@ -488,8 +476,7 @@ fn validate_toml(doc: &str) -> (bool, Vec<String>) {
 fn security_status(ctx: &Arc<Ctx>) -> dvpn_shared::types::SecurityStatus {
     let state_dir = ctx.paths.state_dir.clone();
     let cfg = ctx.cfg.read().clone();
-    let ca_ok = state_dir.join("tls").join("ca.crt").exists()
-        || state_dir.join("ca.crt").exists();
+    let ca_ok = state_dir.join("tls").join("ca.crt").exists() || state_dir.join("ca.crt").exists();
     let mut issues = Vec::new();
     issues.extend(dvpn_security::perms::check_private_file(Path::new(
         &cfg.api.tls_key,
@@ -538,9 +525,7 @@ fn logs(
     let mut out: Vec<LogEntry> = ring
         .iter()
         .filter(|l| since_unix.map_or(true, |s| l.timestamp_unix >= s))
-        .filter(|l| {
-            filter.map_or(true, |f| l.message.contains(f) || l.component.contains(f))
-        })
+        .filter(|l| filter.map_or(true, |f| l.message.contains(f) || l.component.contains(f)))
         .cloned()
         .collect();
     let cap = limit as usize;
@@ -572,7 +557,10 @@ async fn diagnostics(ctx: &Arc<Ctx>) -> DiagnosticsReport {
         })
         .collect();
     let chain = ctx.chain.read().clone();
-    let rpc = chain.health().await.unwrap_or_else(|e| unhealthy_rpc(ctx, &e));
+    let rpc = chain
+        .health()
+        .await
+        .unwrap_or_else(|e| unhealthy_rpc(ctx, &e));
     // Hoisted out of the struct literal: guards inside the json!/struct
     // expression would otherwise live across the `loaded().await` field.
     let components = ctx.health.read().clone();
@@ -664,13 +652,14 @@ async fn connectivity_test(ctx: &Arc<Ctx>) -> Vec<ConnectivityResult> {
     // Solana RPC.
     let chain = ctx.chain.read().clone();
     let start = Instant::now();
-    let h = chain.health().await.unwrap_or_else(|e| unhealthy_rpc(ctx, &e));
+    let h = chain
+        .health()
+        .await
+        .unwrap_or_else(|e| unhealthy_rpc(ctx, &e));
     out.push(ConnectivityResult {
         test: "solana-rpc".into(),
         ok: h.healthy,
-        latency_ms: h
-            .latency_ms
-            .or(Some(start.elapsed().as_millis() as u32)),
+        latency_ms: h.latency_ms.or(Some(start.elapsed().as_millis() as u32)),
         detail: format!("{} (slot {:?})", h.endpoint, h.slot),
     });
 
@@ -679,8 +668,7 @@ async fn connectivity_test(ctx: &Arc<Ctx>) -> Vec<ConnectivityResult> {
     if let Some(active) = active {
         let ts = ctx.tunnel.status(&active.iface).await;
         let now = chrono::Utc::now().timestamp();
-        let verdict =
-            dvpn_net::verify::evaluate(&ts, now, crate::ctx::HANDSHAKE_MAX_AGE_SECS);
+        let verdict = dvpn_net::verify::evaluate(&ts, now, crate::ctx::HANDSHAKE_MAX_AGE_SECS);
         out.push(ConnectivityResult {
             test: "tunnel-data-plane".into(),
             ok: verdict.verified,

@@ -8,10 +8,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use dvpn_solana::SentinelRegistry;
 use dvpn_shared::protocol::RpcStatusInfo;
 use dvpn_shared::types::{BalanceInfo, NodeEntry, TransactionInfo};
-use dvpn_shared::{DvpnConfig, DvpnError};
+use dvpn_shared::DvpnConfig;
+use dvpn_solana::SentinelRegistry;
 
 use crate::parts::BoxFut;
 
@@ -40,7 +40,9 @@ pub struct RegistryChain {
 
 impl RegistryChain {
     pub fn new(registry: SentinelRegistry) -> Self {
-        Self { inner: Arc::new(registry) }
+        Self {
+            inner: Arc::new(registry),
+        }
     }
 }
 

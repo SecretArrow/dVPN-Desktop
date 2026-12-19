@@ -36,7 +36,7 @@ use std::sync::Arc;
 use dvpn_engine::EngineHandle;
 use dvpn_security::tls;
 use dvpn_security::{AuditLog, DeviceRegistry};
-use dvpn_shared::{DvpnError, DvpnConfig, ErrorKind};
+use dvpn_shared::{DvpnConfig, DvpnError, ErrorKind};
 use tokio::sync::watch;
 
 /// Starts both transports and serves until `shutdown_rx` flips to `true`.
@@ -77,7 +77,9 @@ pub async fn serve(
     let tcp_task = if tls_config.is_some() {
         let mut tcp_rx = shutdown_rx;
         let tcp_server = server;
-        Some(tokio::spawn(async move { tcp_server.start_tcp(&mut tcp_rx).await }))
+        Some(tokio::spawn(async move {
+            tcp_server.start_tcp(&mut tcp_rx).await
+        }))
     } else {
         None
     };
@@ -131,11 +133,26 @@ mod tests {
     async fn serve_runs_unix_and_stops() {
         let dir = TempDir::new().unwrap();
         let mut cfg = DvpnConfig::default();
-        cfg.api.unix_socket = dir.path().join("run").join("api.sock").display().to_string();
+        cfg.api.unix_socket = dir
+            .path()
+            .join("run")
+            .join("api.sock")
+            .display()
+            .to_string();
         // Point the TLS material at a tempdir so provisioning never touches
         // the real state directories.
-        cfg.api.tls_cert = dir.path().join("tls").join("server.crt").display().to_string();
-        cfg.api.tls_key = dir.path().join("tls").join("server.key").display().to_string();
+        cfg.api.tls_cert = dir
+            .path()
+            .join("tls")
+            .join("server.crt")
+            .display()
+            .to_string();
+        cfg.api.tls_key = dir
+            .path()
+            .join("tls")
+            .join("server.key")
+            .display()
+            .to_string();
         cfg.api.ca_cert = dir.path().join("pub").join("ca.crt").display().to_string();
         cfg.api.bind = "127.0.0.1".into();
         cfg.api.port = 0;
@@ -155,7 +172,9 @@ mod tests {
 
         let serve_cfg = cfg.clone();
         let serve_task =
-            tokio::spawn(async move { serve(serve_cfg, engine, registry, audit, shutdown_rx).await });
+            tokio::spawn(
+                async move { serve(serve_cfg, engine, registry, audit, shutdown_rx).await },
+            );
 
         // Wait for the unix socket to appear (it must be a real socket).
         let socket_path = std::path::PathBuf::from(&cfg.api.unix_socket);
