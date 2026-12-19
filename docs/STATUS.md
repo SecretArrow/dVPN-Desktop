@@ -43,7 +43,7 @@ and passing tests; nothing is claimed beyond that.
 
 ## Known dependency advisories (cargo audit, triage pending)
 
-* RUSTSEC-2026-0620 (vulnerability) — <crate TBD; see advisory URL> https://rustsec.org/advisories/RUSTSEC-2026-0620
+* RUSTSEC-2026-0620 (vulnerability) — curve25519-dalek 1.1.0–5.0.0 AVX-512 backend arithmetic bug; our dependency tree uses the default (AVX2/serial) backend, which the advisory marks unaffected; permanent fix = bump to curve25519-dalek >= 5.1.0 once ed25519-dalek picks it up. https://rustsec.org/advisories/RUSTSEC-2026-0620
 * Warnings: RUSTSEC-2026-0543, RUSTSEC-2026-0542, RUSTSEC-2025-0134
 
 The CI audit job runs on every push and is reported; it does not block
